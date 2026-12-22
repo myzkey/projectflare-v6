@@ -1,0 +1,26 @@
+export const flowMetricsJa = {
+  title: "フローメトリクス",
+  period: "集計期間",
+  lastDays: "{{count}} 日",
+  completed: "完了数",
+  completedHint: "期間内に完了したタスク",
+  leadTime: "リードタイム中央値",
+  leadTimeHint: "作成から完了まで",
+  cycleTime: "サイクルタイム中央値",
+  cycleTimeHint: "着手から完了まで",
+  rework: "手戻り",
+  reworkHint: "完了後に戻された回数",
+  timeInStatus: "ステータスごとの滞在時間（合計）",
+  throughput: "日ごとの完了数",
+  throughputDay: "{{date}}: {{count}} 件完了",
+  noValue: "—",
+  unknownStatus: "削除されたステータス",
+  empty:
+    "この期間に動きのあったタスクはありません。メトリクスはタスクの状態変更の履歴から集計します（履歴の記録を始める前の変更は含みません）。",
+  loading: "集計しています…",
+  duration: {
+    minutes: "{{value}}分",
+    hours: "{{value}}時間",
+    days: "{{value}}日",
+  },
+} as const;

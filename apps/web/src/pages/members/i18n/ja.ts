@@ -1,0 +1,22 @@
+export const projectMembersJa = {
+  tabs: {
+    members: "メンバー",
+    add: "メンバーを追加",
+    roles: "役割",
+  },
+  title: "プロジェクトのメンバー",
+  help: "組織のオーナーと管理者は、すべてのプロジェクトの管理者です。",
+  workspaceAdmin: "組織の{{role}}",
+  add: "メンバーを追加",
+  notInOrganization: "組織にまだいない人は、組織に招待すると追加できます。",
+  askAdmin: "組織にまだいない人を追加するには、組織の管理者に招待を依頼してください。",
+  inviteToOrganization: "組織に招待",
+  person: "追加する人",
+  addButton: "追加",
+  noOneToAdd: "組織のメンバーは全員このプロジェクトに参加しています。",
+  added: "{{name}} を追加しました。",
+  removeConfirm: "{{name}} をこのプロジェクトから外しますか？",
+  removeHint: "{{name}} をこのプロジェクトから外す（組織には残ります）",
+  removed: "{{name}} をプロジェクトから外しました。",
+  roles: "役割でできること",
+} as const;

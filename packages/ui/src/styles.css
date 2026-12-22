@@ -1,0 +1,289 @@
+@import "tailwindcss";
+
+@source "./";
+
+@theme {
+  /*
+   * ProjectFlare design tokens (see docs/design.md). Ink and cool greys carry the interface; colour only tells
+   * states and projects apart; orange is kept for the brand, focus and "today".
+   */
+  --font-sans:
+    Inter, "Noto Sans JP", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Hiragino Sans",
+    "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Type scale: 13px body, for dense screens. */
+  --text-xs: 11px;
+  --text-xs--line-height: 16px;
+  --text-sm: 12px;
+  --text-sm--line-height: 18px;
+  --text-base: 13px;
+  --text-base--line-height: 20px;
+  --text-md: 14px;
+  --text-md--line-height: 22px;
+  --text-lg: 16px;
+  --text-lg--line-height: 24px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+
+  /* Cool greys in place of zinc, so every grey in the components follows the palette. */
+  --color-zinc-50: #f6f7f9;
+  --color-zinc-100: #f1f3f5;
+  --color-zinc-200: #e2e5e9;
+  --color-zinc-300: #ced2d8;
+  --color-zinc-400: #878c95;
+  --color-zinc-500: #636871;
+  --color-zinc-600: #50545c;
+  --color-zinc-700: #3b3e45;
+  --color-zinc-800: #2a2c31;
+  --color-zinc-900: #1b1d21;
+  --color-zinc-950: #111215;
+
+  /* Surfaces, lines and text. */
+  --color-bg: #f6f7f9;
+  --color-surface: #ffffff;
+  /* The sidebar: white like the header above the page, so the grey is only where the content is. */
+  --color-sidebar: #ffffff;
+  --color-subtle: #f1f3f5;
+  --color-muted: #e9ecef;
+  --color-hover: #f3f5f7;
+  --color-selected: #eef1f6;
+  --color-line: #e2e5e9;
+  --color-line-soft: #eceff2;
+  --color-line-strong: #ced2d8;
+  --color-control: #d8dce1;
+  --color-fg: #1b1d21;
+  --color-fg-muted: #50545c;
+  --color-fg-subtle: #636871;
+  --color-ink: #1b1d21;
+
+  /* Accent: text-safe orange, its tint, and the bright line for focus and today. */
+  --color-accent: #c2410c;
+  --color-accent-bg: #fff3eb;
+  --color-focus: #f97316;
+  --color-danger: #b42318;
+  --color-danger-bg: #fdedeb;
+
+  /* States: text and background pairs. */
+  --color-todo: #50545c;
+  --color-todo-bg: #eceef2;
+  --color-doing: #1d4ed8;
+  --color-doing-bg: #ebf1fe;
+  --color-review: #6d28d9;
+  --color-review-bg: #f3eefe;
+  --color-done: #146c34;
+  --color-done-bg: #e8f5eb;
+  --color-hold: #9a5806;
+  --color-hold-bg: #fdf4e0;
+
+  /* Projects: six colours of like lightness, for the sidebar and timelines. */
+  --color-project-blue: #3b6fd8;
+  --color-project-teal: #13877a;
+  --color-project-violet: #7a5ad3;
+  --color-project-amber: #c2850f;
+  --color-project-rose: #cc4b6c;
+  --color-project-green: #4a8a3a;
+
+  /* Responsive sizes: tap targets, the tablet icon rail and the phone tab bar (docs/design.md, "Responsive"). */
+  --spacing-tap: 44px;
+  --spacing-rail: 64px;
+  --spacing-tabbar: 56px;
+
+  --shadow-panel: 0 8px 24px rgb(28 28 26 / 0.1), 0 1px 2px rgb(28 28 26 / 0.06);
+
+  /*
+   * Motion (see docs/design.md, "Motion"). One curve everywhere: it starts quickly and settles slowly, so things
+   * answer at once and come to rest gently. Hover and state changes take 200ms; things that appear take longer.
+   * No animation that brings something in keeps its end state: a lasting transform or opacity would make a panel the
+   * frame of the fixed dialogs opened inside it, or put it under the tab bar. Those that take something out do, as
+   * it is removed when they end.
+   */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-duration: 200ms;
+  --default-transition-timing-function: var(--ease-smooth);
+
+  /* Overlays: the dimmed backdrop fades; panels rise, pop or slide in. */
+  --animate-fade-in: fade-in 240ms var(--ease-smooth);
+  --animate-pop-in: pop-in 280ms var(--ease-smooth);
+  --animate-sheet-up: sheet-up 360ms var(--ease-smooth);
+  --animate-slide-in-end: slide-in-end 340ms var(--ease-smooth);
+  --animate-slide-in-start: slide-in-start 340ms var(--ease-smooth);
+  /*
+   * A page that opens: a gentle fade only (a transform would move fixed drawers while it runs), and nothing kept once
+   * it ends: a lasting opacity would put the page's own overlays (task panel, sheets) under the tab bar.
+   */
+  --animate-page-in: fade-in 260ms var(--ease-smooth);
+  /* A panel docked beside the page (task details): it glides in from its side as it fades in. */
+  --animate-panel-in: panel-in 420ms var(--ease-smooth);
+  --animate-panel-in-rtl: panel-in-rtl 420ms var(--ease-smooth);
+  /* The same panels on their way out (260ms, see <SidePanelLayout>): they keep their end state, as they go at once. */
+  --animate-fade-out: fade-out 260ms var(--ease-smooth) forwards;
+  --animate-panel-out: panel-out 260ms var(--ease-smooth) forwards;
+  --animate-panel-out-rtl: panel-out-rtl 260ms var(--ease-smooth) forwards;
+  --animate-sheet-down: sheet-down 260ms var(--ease-smooth) forwards;
+  --animate-slide-out-end: slide-out-end 260ms var(--ease-smooth) forwards;
+  --animate-slide-out-start: slide-out-start 260ms var(--ease-smooth) forwards;
+  /* New content in a panel that stays open (another task): a short fade, nothing kept once it ends. */
+  --animate-content-in: fade-in 220ms var(--ease-smooth);
+  /* Content that appears in place: a list opening, a notice. */
+  --animate-reveal: reveal 240ms var(--ease-smooth);
+  --animate-rise-in: rise-in 300ms var(--ease-smooth);
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+  @keyframes sheet-up {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes slide-in-end {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes slide-in-start {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes panel-in {
+    from {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+  }
+  @keyframes panel-in-rtl {
+    from {
+      opacity: 0;
+      transform: translateX(-24px);
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes panel-out {
+    to {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+  }
+  @keyframes panel-out-rtl {
+    to {
+      opacity: 0;
+      transform: translateX(-24px);
+    }
+  }
+  @keyframes sheet-down {
+    to {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes slide-out-end {
+    to {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes slide-out-start {
+    to {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+}
+
+/* Motion is shortened to nothing for people who ask their system for less of it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-bg font-sans text-base text-fg antialiased;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* One focus look everywhere: the orange ring. */
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
+  }
+}
+
+@utility select-chevron {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b6b65' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.6rem center;
+
+  &:dir(rtl) {
+    background-position: left 0.6rem center;
+  }
+}
+
+/*
+ * Sideways-scrolling content (wiki tables and code): the end edge fades while there is more to scroll to.
+ * A scroll-driven animation shrinks the fade to nothing at the end; without overflow (or support) nothing fades.
+ */
+@property --scroll-fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes scroll-fade-end {
+  from,
+  92% {
+    --scroll-fade: 32px;
+  }
+  to {
+    --scroll-fade: 0px;
+  }
+}
+
+@utility scroll-fade {
+  mask-image: linear-gradient(to left, transparent, #000 var(--scroll-fade));
+  animation: scroll-fade-end linear both;
+  animation-timeline: scroll(self inline);
+
+  &:dir(rtl) {
+    mask-image: linear-gradient(to right, transparent, #000 var(--scroll-fade));
+  }
+}

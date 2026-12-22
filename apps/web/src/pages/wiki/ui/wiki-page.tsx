@@ -1,0 +1,252 @@
+import {
+  Avatar,
+  Breadcrumbs,
+  Button,
+  DocumentLayout,
+  DocumentOutline,
+  DocumentPanel,
+  EmptyState,
+  IconButton,
+  MarkdownView,
+  type MarkdownHeading,
+  Section,
+  Text,
+  TreeNav,
+  type TreeNavItem,
+} from "@projectflare/ui";
+import { BookOpenText, History, Link2, Plus } from "lucide-react";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
+import { useState } from "react";
+import { AttachmentGrid, attachmentNs, useAttachments } from "@/entities/attachment";
+import { usePermissions } from "@/entities/project";
+import {
+  pageAncestors,
+  pageTree,
+  stripLeadingTitle,
+  useWikiPages,
+  useWikiRevisions,
+  wikiNs,
+} from "@/entities/wiki-page";
+import { WikiPageForm } from "@/features/edit-wiki-page";
+import { commonNs, useAppTranslation } from "@/shared/i18n";
+import { formatDate, notify } from "@/shared/lib";
+import { RevisionHistoryDialog } from "./revision-history-dialog";
+
+const modes = ["view", "edit", "new"] as const;
+
+/**
+ * The project's wiki: the pages as a tree, the open page (?wiki=) to read with its outline, and the editor
+ * (?mode=edit|new) in place of the page.
+ */
+export function WikiPage({ projectId }: { projectId: string | null }) {
+  const { t, locale } = useAppTranslation(wikiNs);
+  const { t: attachmentT } = useAppTranslation(attachmentNs);
+  const { t: commonT } = useAppTranslation(commonNs);
+  const pages = useWikiPages(projectId);
+  const [selectedId, setSelectedId] = useQueryState("wiki");
+  // Reading is the default; editing and creating are modes in the URL so they survive a reload.
+  const [mode, setMode] = useQueryState("mode", parseAsStringLiteral(modes).withDefault("view"));
+  const { canEdit } = usePermissions(projectId);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  // The open page's headings, reported by the rendered Markdown, for the outline.
+  const [outline, setOutline] = useState<{ pageId: string; headings: MarkdownHeading[] } | null>(null);
+  const page = pages.find((item) => item.id === selectedId) ?? pages[0] ?? null;
+  const revisions = useWikiRevisions(page?.id ?? null);
+  const attachments = useAttachments({ kind: "wiki", id: page?.id ?? null });
+  const showForm = canEdit && (mode === "new" || (mode === "edit" && page) || !pages.length);
+  const editingId = showForm && mode !== "new" ? page?.id : null;
+  const latest = [...revisions].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
+  // The title is shown once, as the page's heading; a body that opens with the same H1 does not repeat it.
+  const body = page ? stripLeadingTitle(page.body_markdown ?? "", page.title) : "";
+
+  const open = (id: string) => {
+    void setSelectedId(id);
+    void setMode(null);
+  };
+
+  const needle = query.trim().toLowerCase();
+  const items: TreeNavItem[] = needle
+    ? pages
+        .filter((item) => item.title.toLowerCase().includes(needle))
+        .map((item) => ({ id: item.id, title: item.title, depth: 0, active: mode !== "new" && item.id === page?.id }))
+    : pageTree(pages, collapsed).map((row) => ({
+        id: row.page.id,
+        title: row.page.title,
+        depth: row.depth,
+        active: mode !== "new" && row.page.id === page?.id,
+        expanded: row.hasChildren ? !collapsed.has(row.page.id) : undefined,
+        note: row.page.id === editingId ? t("editing") : undefined,
+      }));
+
+  const nav = (
+    <TreeNav
+      label={t("pages")}
+      items={items}
+      onSelect={open}
+      onToggle={(id) =>
+        setCollapsed((current) => {
+          const next = new Set(current);
+          if (!next.delete(id)) next.add(id);
+          return next;
+        })
+      }
+      toggleLabel={(title) => t("pagesUnder", { title })}
+      action={
+        canEdit && (
+          <IconButton
+            variant="ghost"
+            size="sm"
+            label={t("newPage")}
+            icon={<Plus />}
+            onClick={() => void setMode("new")}
+          />
+        )
+      }
+      search={pages.length > 0 ? { label: t("filterPages"), value: query, onChange: setQuery } : undefined}
+      empty={needle ? t("noMatches") : undefined}
+    />
+  );
+
+  // Phones and tablets: the page list opens from a bar that shows where the open page is.
+  const trail =
+    mode === "new" || !page
+      ? t("newPage")
+      : [...pageAncestors(pages, page), page].map((item) => item.title).join(" / ");
+  const small = {
+    navLabel: t("pages"),
+    trail: pages.length ? trail : undefined,
+    asideLabel: t("onThisPage"),
+    closeLabel: commonT("dismiss"),
+    navKey: `${page?.id ?? ""}:${mode}`,
+  };
+
+  if (showForm) {
+    return (
+      <DocumentLayout nav={nav} {...small}>
+        <WikiPageForm
+          key={mode === "new" ? "new" : page?.id}
+          projectId={projectId}
+          page={mode === "new" ? null : page}
+          attachTo={page}
+          parentOptions={pageTree(pages).map((row) => ({
+            id: row.page.id,
+            title: row.page.title,
+            depth: row.depth,
+          }))}
+          onSaved={(saved) => open(saved.id)}
+          onCancel={pages.length > 0 ? () => void setMode(null) : undefined}
+        />
+      </DocumentLayout>
+    );
+  }
+
+  if (!page) {
+    return (
+      <DocumentLayout nav={nav} padded={true} {...small}>
+        <EmptyState icon={<BookOpenText />} title={t("noPagesTitle")}>
+          {t("noPages")}
+        </EmptyState>
+      </DocumentLayout>
+    );
+  }
+
+  const author = latest?.author_name || commonT("unknown");
+  const headings = outline?.pageId === page.id && body.trim() ? outline.headings : [];
+
+  return (
+    <DocumentLayout
+      nav={nav}
+      {...small}
+      aside={headings.length > 0 ? <DocumentOutline label={t("onThisPage")} items={headings} /> : undefined}
+    >
+      <DocumentPanel
+        title={page.title}
+        breadcrumb={
+          // Only for pages under another: a lone crumb would repeat the title.
+          page.parent_page_id &&
+          pageAncestors(pages, page).length > 0 && (
+            <Breadcrumbs
+              label={t("breadcrumb")}
+              items={[...pageAncestors(pages, page), page].map((item) => ({
+                id: item.id,
+                label: item.title,
+                onSelect: () => open(item.id),
+              }))}
+            />
+          )
+        }
+        meta={
+          latest && (
+            <>
+              <Avatar name={author} size="sm" />
+              <Text size="xs" tone="subtle" truncate={true}>
+                {t("lastEdited", { author, date: formatDate(latest.created_at, locale) })}
+              </Text>
+            </>
+          )
+        }
+        actions={
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Link2 />}
+              compactLabel={true}
+              onClick={() => {
+                const url = new URL(window.location.href);
+                url.searchParams.set("wiki", page.id);
+                url.searchParams.delete("mode");
+                url.hash = "";
+                void navigator.clipboard
+                  ?.writeText(url.toString())
+                  .then(() => notify.success(t("linkCopied")), notify.error);
+              }}
+            >
+              {t("copyLink")}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<History />}
+              compactLabel={true}
+              onClick={() => setHistoryOpen(true)}
+            >
+              {`${t("history")} ${revisions.length}`}
+            </Button>
+            {canEdit && (
+              <Button variant="secondary" size="sm" onClick={() => void setMode("edit")}>
+                {commonT("edit")}
+              </Button>
+            )}
+          </>
+        }
+      >
+        {body.trim() ? (
+          <MarkdownView
+            key={page.id}
+            markdown={body}
+            size="md"
+            onHeadings={(found) => setOutline({ pageId: page.id, headings: found })}
+          />
+        ) : (
+          <EmptyState>{t("emptyPage")}</EmptyState>
+        )}
+        {attachments.length > 0 && (
+          <Section title={attachmentT("title")} meta={String(attachments.length)}>
+            <AttachmentGrid attachments={attachments} copyable={true} />
+          </Section>
+        )}
+      </DocumentPanel>
+      <RevisionHistoryDialog
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        page={page}
+        projectId={projectId}
+        canRestore={canEdit}
+        revisions={revisions}
+      />
+    </DocumentLayout>
+  );
+}

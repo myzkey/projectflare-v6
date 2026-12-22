@@ -1,0 +1,13 @@
+{
+  "name": "@projectflare/web",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@projectflare/admin": "workspace:*",
+    "@projectflare/ui": "workspace:*",
+    "@tanstack/react-query": "^5.108.6",
+    "i18next": "^27.2.11",
+    "nuqs": "^2.10.3",
+    "react-i18next": "^18.0.3"
+  }
+}

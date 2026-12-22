@@ -1,0 +1,11 @@
+{
+  "name": "@projectflare/plugins",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@projectflare/plugin-api": "workspace:*"
+  }
+}

@@ -1,0 +1,41 @@
+name = "projectflare-v6"
+main = "packages/cloudflare/src/index.ts"
+compatibility_date = "2026-06-01"
+# node-postgres (PostgreSQL through Hyperdrive) needs the Node.js APIs.
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+binding = "ASSETS"
+directory = "./dist/client"
+not_found_handling = "single-page-application"
+# The API and the Remote MCP endpoint always reach the Worker, never the single-page app fallback.
+run_worker_first = ["/api/*", "/mcp"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "projectflare"
+database_id = "a1dccde8-cd1a-4c95-b25b-6dd20ef6744c"
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "projectflare-files-v6"
+
+[[queues.producers]]
+binding = "PROJECTFLARE_QUEUE"
+queue = "projectflare-events"
+
+[[queues.consumers]]
+queue = "projectflare-events"
+max_retries = 5
+
+# Automation rules on overdue tasks (each task and due date runs once).
+[triggers]
+crons = ["0 * * * *"]
+
+# Invitation emails through Cloudflare Email Service (optional; see docs/deployment.md).
+# Without them, the invite form shows the link to share by hand.
+# [[send_email]]
+# name = "EMAIL"
+#
+# [vars]
+# INVITE_FROM_EMAIL = "invites@example.com"

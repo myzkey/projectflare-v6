@@ -1,0 +1,10 @@
+{
+  "name": "@projectflare/cloudflare",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@projectflare/core": "workspace:*",
+    "@projectflare/plugin-api": "workspace:*",
+    "@projectflare/plugins": "workspace:*"
+  }
+}

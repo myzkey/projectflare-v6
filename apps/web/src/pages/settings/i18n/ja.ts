@@ -1,0 +1,26 @@
+export const settingsJa = {
+  tabs: {
+    general: "一般",
+    members: "メンバー",
+    invitations: "招待中",
+  },
+  general: "組織の情報",
+  name: "組織名",
+  saved: "組織の情報を保存しました。",
+  members: "組織のメンバー",
+  membersHelp:
+    "オーナーと管理者はすべてのプロジェクトを管理できます。メンバーは、プロジェクトの「メンバー」で追加されたプロジェクトだけを見られます。",
+  removeConfirm: "{{name}} を組織から外しますか？ すべてのプロジェクトからも外れます。",
+  removed: "{{name}} を組織から外しました。",
+  invitations: "招待中の人",
+  noInvitations: "招待中の人はいません。",
+  invitedBy: "{{name}} が招待",
+  expires: "{{date}} まで有効",
+  project: "プロジェクト: {{name}}（{{role}}）",
+  resend: "再送",
+  resent: "招待を送り直しました。",
+  resentLink: "メールは送信されていません。新しいリンクをコピーしました。",
+  revoke: "取り消す",
+  revoked: "招待を取り消しました。",
+  readOnly: "組織の設定を変更できるのは、オーナーと管理者だけです。",
+} as const;

@@ -1,0 +1,86 @@
+{
+  "name": "projectflare-v6",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cloudflare-native lightweight project management for small teams.",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm build && wrangler dev --var AUTH_MODE:development",
+    "dev:ui": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "deploy": "node scripts/cloudflare/deploy.ts deploy",
+    "deploy:cloudflare": "node scripts/cloudflare/deploy.ts deploy",
+    "cf": "node scripts/cloudflare/deploy.ts",
+    "verify:deployment": "node scripts/cloudflare/verify.ts",
+    "db:migrate:local": "wrangler d1 migrations apply projectflare --local",
+    "db:seed:local": "node scripts/seed/run.ts",
+    "db:reset:local": "rm -rf .wrangler/state/v3/d1 && wrangler d1 migrations apply projectflare --local && node scripts/seed/run.ts",
+    "db:migrate": "wrangler d1 migrations apply projectflare --remote",
+    "db:seed": "node scripts/seed/run.ts",
+    "prepare": "husky",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "lint": "oxlint && oxfmt --check",
+    "format": "oxfmt",
+    "lint:fix": "oxlint --fix && oxfmt",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "check": "pnpm typecheck && pnpm lint && pnpm test"
+  },
+  "dependencies": {
+    "@lexical/code": "^0.54.0",
+    "@lexical/link": "^0.54.0",
+    "@lexical/list": "^0.54.0",
+    "@lexical/markdown": "^0.54.0",
+    "@lexical/react": "^0.54.0",
+    "@lexical/rich-text": "^0.54.0",
+    "@lexical/selection": "^0.54.0",
+    "kysely": "^0.29.10",
+    "lexical": "^0.54.0",
+    "lucide-react": "^1.88.0",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261203.1",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@electric-sql/pglite": "^0.6.3",
+    "@playwright/test": "^1.65.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "husky": "^9.1.7",
+    "jsdom": "^31.0.1",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "5.1.2",
+    "wrangler": "4.171.0"
+  },
+  "engines": {
+    "node": ">=26.14.0"
+  },
+  "packageManager": "pnpm@12.26.0",
+  "cloudflare": {
+    "bindings": {
+      "DB": {
+        "description": "The D1 database for projects, tasks, the wiki and members. Migrations are applied on every deploy."
+      },
+      "FILES": {
+        "description": "The R2 bucket for images and videos attached to tasks and wiki pages."
+      },
+      "PROJECTFLARE_QUEUE": {
+        "description": "The Queue for incoming webhooks, notifications and automation rules."
+      }
+    }
+  }
+}

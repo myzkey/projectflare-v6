@@ -1,0 +1,21 @@
+export const commonJa = {
+  dismiss: "閉じる",
+  menu: "メニュー",
+  closeMenu: "メニューを閉じる",
+  loading: "ProjectFlare を読み込み中",
+  unknown: "不明",
+  edit: "編集",
+  save: "保存",
+  cancel: "キャンセル",
+  loadMore: "さらに読み込む",
+  today: "今日",
+  yesterday: "昨日",
+  viewAll: "すべて表示",
+  pagination: {
+    label: "タスクのページ",
+    previous: "前のページ",
+    next: "次のページ",
+    summary: "{{total}} 件中 {{from}}–{{to}} 件",
+  },
+  language: "言語",
+} as const;

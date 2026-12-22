@@ -1,0 +1,50 @@
+import type { TranslationOf } from "@/shared/i18n";
+import type { taskJa } from "./ja";
+
+export const taskEn = {
+  status: {
+    todo: "Todo",
+    in_progress: "In Progress",
+    review: "Review",
+    done: "Done",
+    archived: "Archived",
+  },
+  priority: {
+    low: "low",
+    medium: "medium",
+    high: "high",
+    urgent: "urgent",
+  },
+  filter: {
+    open: "Open",
+    review: "Review",
+    done: "Done",
+    overdue: "Overdue",
+    all: "All",
+    dueSoon: "Due soon",
+  },
+  dueSoonHint: "Tasks due within {{days}} days",
+  tasks: "Tasks",
+  count: "{{count}} tasks",
+  field: {
+    title: "Title",
+    status: "Status",
+    priority: "Priority",
+    progress: "Progress",
+    due: "Due",
+    assignee: "Assignee",
+    category: "Category",
+    milestone: "Milestone",
+    parent: "Parent task",
+    start: "Start",
+    tags: "Tags",
+    description: "Description",
+  },
+  noDescription: "No description",
+  empty: "No tasks",
+  noParent: "No parent",
+  subtasks: "Subtasks",
+  showSubtasks: "Show {{count}} subtasks",
+  hideSubtasks: "Hide subtasks",
+  count_one: "{{count}} task",
+} as const satisfies TranslationOf<typeof taskJa>;
