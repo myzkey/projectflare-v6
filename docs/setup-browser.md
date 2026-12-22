@@ -66,7 +66,9 @@ Each deploy then:
 
 **Zero Trust → Access → Applications → Add an application → Self-hosted**, for the Worker's hostname. Add a policy that allows your team (for example your email domain).
 
-Then add two **variables** to the Worker (**Settings → Variables and Secrets**), so that it verifies the Access token. Until they are set, nobody can sign in and the app shows these steps:
+Then open the Worker's URL and sign in through Access. The first sign-in records that Access application (its team domain and AUD tag), and from then on the Worker accepts only tokens it issued. Until someone signs in through Access, nobody can and the app shows these steps.
+
+To choose the application yourself, or on an installation that already had members before this was recorded, add two **variables** to the Worker (**Settings → Variables and Secrets**) instead; they win over what was recorded:
 
 - `ACCESS_TEAM_DOMAIN`: your team domain, e.g. `acme.cloudflareaccess.com`
 - `ACCESS_AUD`: the application's **Application Audience (AUD) Tag**

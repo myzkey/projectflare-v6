@@ -105,11 +105,20 @@ describe("renderWranglerConfig", () => {
     expect(config).toContain('pattern = "pm.acme.test"');
   });
 
-  it("keeps the variables set in the dashboard, as a top-level key", () => {
-    expect(config).toMatch(/^name = "acme-pm"\nkeep_vars = true$/m);
+  it("keeps the variables set in the dashboard and states workers.dev and preview URLs, as top-level keys", () => {
+    expect(config).toMatch(/^name = "acme-pm"\nkeep_vars = true\nworkers_dev = true\npreview_urls = false$/m);
     const kept = renderWranglerConfig(`keep_vars = false\n${template}`, settings, { d1Id, version: "v", build: "b" });
     expect(kept.match(/^keep_vars/gm)).toEqual(["keep_vars"]);
     expect(kept).toContain("keep_vars = false");
+  });
+
+  it("leaves workers.dev and preview URL settings the operator chose", () => {
+    const own = renderWranglerConfig(`workers_dev = false\npreview_urls = true\n${template}`, settings, {
+      d1Id,
+      version: "v",
+      build: "b",
+    });
+    expect(own.match(/^(workers_dev|preview_urls) = .*$/gm)).toEqual(["workers_dev = false", "preview_urls = true"]);
   });
 
   it("merges into a [vars] table the operator already has, instead of declaring it twice", () => {

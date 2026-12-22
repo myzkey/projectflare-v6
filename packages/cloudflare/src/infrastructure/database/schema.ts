@@ -2,6 +2,14 @@
 // `node scripts/db/schema-types.ts`.
 import type { Generated } from "kysely";
 
+export type AccessSettingsTable = {
+  id: string;
+  team_domain: string;
+  audience: string;
+  learned_by_email: string;
+  learned_at: string;
+};
+
 export type ApiTokensTable = {
   id: string;
   workspace_id: string;
@@ -367,6 +375,7 @@ export type WorkspacesTable = {
 };
 
 export type Database = {
+  access_settings: AccessSettingsTable;
   api_tokens: ApiTokensTable;
   attachments: AttachmentsTable;
   audit_logs: AuditLogsTable;

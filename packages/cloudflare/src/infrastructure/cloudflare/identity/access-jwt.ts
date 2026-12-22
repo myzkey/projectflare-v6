@@ -19,6 +19,20 @@ export function accessJwtConfig(env: { ACCESS_TEAM_DOMAIN?: string; ACCESS_AUD?:
   return teamDomain && audience ? { teamDomain, audience } : null;
 }
 
+/**
+ * The Access application a token says it is from: its team domain (the issuer, which must be a
+ * <team>.cloudflareaccess.com) and its one audience. Not verified: pass the result to verifyAccessJwt.
+ */
+export function accessConfigClaimedBy(token: string | null): AccessJwtConfig | null {
+  const payloadPart = token?.split(".")[1];
+  const payload = payloadPart ? parseJson(payloadPart) : null;
+  if (!payload || typeof payload.iss !== "string") return null;
+  const teamDomain = /^https:\/\/([a-z0-9-]+\.cloudflareaccess\.com)$/i.exec(payload.iss)?.[1]?.toLowerCase();
+  const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+  const audience = audiences.length === 1 && typeof audiences[0] === "string" ? audiences[0] : null;
+  return teamDomain && audience ? { teamDomain, audience } : null;
+}
+
 /** The identity in a valid token, or null when the token is missing, malformed, expired or not for this app. */
 export async function verifyAccessJwt(
   token: string | null,

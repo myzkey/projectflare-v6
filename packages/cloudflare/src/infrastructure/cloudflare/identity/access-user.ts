@@ -4,7 +4,8 @@ import { createD1UserRepository } from "../../database/repositories/user-reposit
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { database, hasDatabase } from "../../database/database";
 import { accessMode, type Env, isDevelopmentMode } from "../env";
-import { accessJwtConfig, verifyAccessJwt } from "./access-jwt";
+import { findLearnedAccessConfig, learnAccessConfig } from "../../database/repositories/access-settings-repository";
+import { type AccessIdentity, accessConfigClaimedBy, accessJwtConfig, verifyAccessJwt } from "./access-jwt";
 import { stableId } from "../ids";
 
 export type AccessUser = {
@@ -21,7 +22,9 @@ export const bootstrapWorkspaceId = "ws_demo";
  * The signed-in user, from Cloudflare Access. When ACCESS_TEAM_DOMAIN and ACCESS_AUD are set, the Access JWT is
  * verified and is the only source of the identity. The headers Access adds are trusted only when
  * ACCESS_TRUST_HEADERS is "true": a freshly deployed Worker is reachable without Access, where anyone could send them.
- * A request without an identity is refused (401; "access_not_configured" while neither is set), unless AUTH_MODE is
+ * With neither, the Access application is learned from the first sign-in (see learnedIdentity) and verified as if
+ * it had been set. A request without an identity is refused (401; "access_not_configured" while nothing is set or
+ * learned), unless AUTH_MODE is
  * "development": then it is a local user who owns the demo organization. Signing in also accepts the open invitations
  * for the user's email.
  */
@@ -41,12 +44,10 @@ type Identity = { email: string; name: string | null; group: string | null };
 
 /** Who Cloudflare Access says made the request, or null. */
 export async function accessIdentity(request: Request, env: Env): Promise<Identity | null> {
+  const token = request.headers.get("Cf-Access-Jwt-Assertion");
   const config = accessJwtConfig(env);
-  if (config) {
-    const verified = await verifyAccessJwt(request.headers.get("Cf-Access-Jwt-Assertion"), config);
-    return verified ? { email: verified.email, name: verified.name, group: verified.groups[0] ?? null } : null;
-  }
-  if (accessMode(env) !== "headers") return null;
+  if (config) return identityOf(await verifyAccessJwt(token, config));
+  if (accessMode(env) !== "headers") return learnedIdentity(token, env);
   const email = request.headers.get("CF-Access-Authenticated-User-Email")?.trim();
   if (!email) return null;
   return {
@@ -56,11 +57,42 @@ export async function accessIdentity(request: Request, env: Env): Promise<Identi
   };
 }
 
+const identityOf = (verified: AccessIdentity | null): Identity | null =>
+  verified ? { email: verified.email, name: verified.name, group: verified.groups[0] ?? null } : null;
+
+/**
+ * Without the variables, the Access application is the one of the first sign-in: while the installation has no
+ * members, a token whose signature verifies against its own issuer's keys is trusted, and its team domain and
+ * audience are recorded. From then on only tokens of that application are accepted, as if the variables were set.
+ * Before that first sign-in, whoever signs in becomes the owner anyway, so this trusts nobody that was not already.
+ */
+async function learnedIdentity(token: string | null, env: Env): Promise<Identity | null> {
+  if (!token || !hasDatabase(env)) return null;
+  const learned = await findLearnedAccessConfig(env);
+  if (learned) return identityOf(await verifyAccessJwt(token, learned));
+
+  const claimed = accessConfigClaimedBy(token);
+  const verified = claimed ? await verifyAccessJwt(token, claimed) : null;
+  if (!claimed || !verified) return null;
+  if ((await createMemberUseCasePorts(env).members.countWorkspaceMembers()) > 0) return null;
+  const recorded = await learnAccessConfig(env, claimed, verified.email);
+  const same = recorded?.teamDomain === claimed.teamDomain && recorded.audience === claimed.audience;
+  return same ? identityOf(verified) : null;
+}
+
+/** As accessMode, counting an Access application learned from the first sign-in. */
+export async function currentAccessMode(env: Env): Promise<ReturnType<typeof accessMode> | "learned"> {
+  const mode = accessMode(env);
+  if (mode !== "unconfigured" || !hasDatabase(env)) return mode;
+  return (await findLearnedAccessConfig(env)) ? "learned" : "unconfigured";
+}
+
 async function signIn(request: Request, env: Env): Promise<AccessUser> {
   const identity = await accessIdentity(request, env);
   // Never fall back to the local user on a deployed Worker: that would make everyone an owner.
   if (!identity && !isDevelopmentMode(env)) {
-    throw new ApplicationError(accessMode(env) === "unconfigured" ? "access_not_configured" : "unauthenticated", 401);
+    const unconfigured = (await currentAccessMode(env)) === "unconfigured";
+    throw new ApplicationError(unconfigured ? "access_not_configured" : "unauthenticated", 401);
   }
   const accessEmail = identity?.email ?? null;
   const email = accessEmail ?? "local@example.com";

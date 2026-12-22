@@ -71,7 +71,7 @@ GitHub アカウントと Cloudflare アカウントがあれば、手元の PC 
 ## 2. Cloudflare Access でアプリを保護する
 
 デプロイが終わったら Worker の URL を開きます。「Cloudflare Access を設定してください」という画面が出れば、デプロイは成功しています。
-ProjectFlare は「誰がサインインしているか」を Cloudflare Access から受け取ります。次の 2 つを済ませるまで、誰もサインインできません。
+ProjectFlare は「誰がサインインしているか」を Cloudflare Access から受け取ります。Access のアプリケーションを用意するまで、誰もサインインできません。
 
 ### 2-1. Access アプリケーションを用意する
 
@@ -82,18 +82,21 @@ Cloudflare ダッシュボードで **Zero Trust → Access → Applications** �
 
 アプリケーションのポリシーで、使う人を許可します（例: 自分たちのメールアドレスやメールドメイン）。
 
-### 2-2. Worker に 2 つの変数を追加する
+### 2-2. Worker の変数（通常は不要）
 
-**Workers & Pages → 作った Worker → Settings → Variables and Secrets** で、次の 2 つを **変数** として追加します。
+最初に Access を通ってサインインしたとき、ProjectFlare はそのアプリケーション（チームのドメインと AUD）を自動で記録し、以後はそのアプリケーションが発行したトークンだけを受け付けます。そのため、ふつうはこの手順は要りません。
+
+次の場合だけ、**Workers & Pages → 作った Worker → Settings → Variables and Secrets** で、次の 2 つを **変数** として追加します。
+
+- すでにメンバーがいる環境で、まだ記録されていない（この機能が入る前に作った環境など）
+- 使うアプリケーションを自分で指定したい（変数があれば、記録より変数が優先されます）
 
 | 名前                 | 値                                                                                                               |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `ACCESS_TEAM_DOMAIN` | チームのドメイン。例: `acme.cloudflareaccess.com`（**Zero Trust → Settings → Custom Pages** などで確認できます） |
 | `ACCESS_AUD`         | 2-1 のアプリケーションの **Application Audience (AUD) Tag**（アプリケーションの Overview に表示されます）        |
 
-保存すると Worker に反映されます。ProjectFlare は Access が発行するトークンをこの 2 つで検証します。
-
-この 2 つは必須です。設定するまでは誰もログインできません。ダッシュボードで追加した変数は、以降の自動更新（`pnpm run deploy`）でも消えずに残ります。
+保存すると Worker に反映されます。ダッシュボードで追加した変数は、以降の自動更新（`pnpm run deploy`）でも消えずに残ります。
 
 > `AUTH_MODE` は設定しないでください。`development` にすると、訪れた人が全員オーナーとしてサインインできてしまいます。
 
@@ -125,7 +128,7 @@ Worker の URL を開き直すと、Access のログイン画面が出ます。�
 | 「Your GitHub authorization has expired」と出る           | Cloudflare と GitHub の接続の許可が切れています。下の「GitHub の接続をやり直す」の手順で入れ直します。                                                                                                            |
 | 設定画面の上に「internal error; reference = …」とだけ出る | まず GitHub の接続を疑います（下の「GitHub の接続をやり直す」）。次に、プロジェクト名・D1・R2・Queue の名前が、前の試行で作ったものとかぶっていないかを確認します。少し時間を置いて押し直すと通ることもあります。 |
 | デプロイが失敗する                                        | **Workers & Pages → Worker → Deployments** でビルドログを開きます。D1 の権限が足りないと出ていれば、ビルド用 API トークンの権限を確認します。                                                                     |
-| 「Cloudflare Access を設定してください」から先に進まない  | 2-2 の変数名の綴りと、`ACCESS_AUD` が 2-1 のアプリケーションのものかを確認します。                                                                                                                                |
+| 「Cloudflare Access を設定してください」から先に進まない  | Access のログイン画面を通らずに開いていないか（2-1 のアプリケーションのホスト名）を確認します。変数を設定した場合は、名前の綴りと、`ACCESS_AUD` が 2-1 のアプリケーションのものかを確認します。                   |
 | Access のログイン画面が出ない                             | 2-1 のアプリケーションのホスト名が Worker の URL と一致しているかを確認します。                                                                                                                                   |
 | `/api/health` を確認したい                                | `https://<Worker の URL>/api/health` を開きます。`"access": "jwt"` なら Access の設定は完了しています。                                                                                                           |
 

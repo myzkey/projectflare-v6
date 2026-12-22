@@ -149,9 +149,15 @@ export function renderWranglerConfig(
     .replace(/^bucket_name\s*=\s*".*"$/m, `bucket_name = ${toml(settings.r2Bucket)}`)
     .replace(/^queue\s*=\s*".*"$/gm, `queue = ${toml(settings.queueName)}`);
 
-  // Keep the variables set in the dashboard (ACCESS_TEAM_DOMAIN, ACCESS_AUD, ...): without this, every deploy
-  // replaces them with [vars] below and nobody can sign in. A top-level key, so it goes right after the name.
-  if (!/^keep_vars\s*=/m.test(config)) config = config.replace(/^(name\s*=.*)$/m, "$1\nkeep_vars = true");
+  // Top-level keys, so they go right after the name. keep_vars keeps the variables set in the dashboard
+  // (ACCESS_TEAM_DOMAIN, ACCESS_AUD, ...): without it, every deploy replaces them with [vars] below and nobody can sign in.
+  // Stated rather than left to Wrangler's defaults: the app is served on workers.dev, and nothing uses the preview URLs
+  // of each version, which are other hostnames than the one Access protects. An operator's own setting wins.
+  const topLevel = Object.entries({ keep_vars: "true", workers_dev: "true", preview_urls: "false" })
+    .filter(([key]) => !new RegExp(`^${key}\\s*=`, "m").test(config))
+    .map(([key, value]) => `\n${key} = ${value}`)
+    .join("");
+  config = config.replace(/^(name\s*=.*)$/m, (line) => line + topLevel);
 
   if (settings.database === "postgres") {
     if (!values.hyperdriveId) throw new Error("A Postgres deployment needs a Hyperdrive config id.");
