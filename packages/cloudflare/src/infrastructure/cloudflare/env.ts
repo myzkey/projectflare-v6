@@ -38,6 +38,15 @@ export type Env = {
   /** The build id (commit), compared by scripts/cloudflare/verify.ts with what was just deployed. */
   BUILD_ID?: string;
   CF_VERSION_METADATA?: { id: string; tag?: string; timestamp?: string };
+  /** The release tag deployed (set by the deploy script when it deployed a release). */
+  RELEASE_TAG?: string;
+  /** The full commit deployed (set by the deploy script). */
+  SOURCE_COMMIT?: string;
+  /**
+   * The Workers Builds deploy hook of this Worker (a secret): POSTing it starts a build, which carries out an update
+   * asked for in the app. Without it, updating from the app is not possible.
+   */
+  DEPLOY_HOOK_URL?: string;
   /** "stable" or "edge": the update channel this installation follows. */
   UPDATE_CHANNEL?: string;
   /** Cloudflare Email Service binding for invitation emails (optional). */

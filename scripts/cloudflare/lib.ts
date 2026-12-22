@@ -118,6 +118,10 @@ export type GeneratedValues = {
   hyperdriveId?: string;
   version: string;
   build: string;
+  /** The release tag deployed, or null for the repository's own files. */
+  tag?: string | null;
+  /** The full commit deployed. */
+  commit?: string | null;
 };
 
 /**
@@ -169,12 +173,20 @@ export function renderWranglerConfig(
     APP_VERSION: values.version,
     BUILD_ID: values.build,
     UPDATE_CHANNEL: settings.channel,
+    // Always written, even empty: keep_vars would otherwise keep the values of the previous deploy.
+    RELEASE_TAG: values.tag ?? "",
+    SOURCE_COMMIT: values.commit ?? "",
     ...(settings.database === "postgres" ? { DATABASE_DRIVER: "postgres" } : {}),
   };
   const varLines = Object.entries(vars).map(([key, value]) => `${key} = ${toml(value)}`);
   // Keep any [vars] the operator uncommented in the template; add ours to the same table.
   if (/^\[vars\]\s*$/m.test(config)) {
-    config = config.replace(/^\[vars\]\s*$/m, `[vars]\n${varLines.join("\n")}`);
+    // Ours win over an entry of the same name in the template.
+    const ours = new RegExp(`^(${Object.keys(vars).join("|")})\\s*=.*\\n?`, "gm");
+    config = config.replace(
+      /^\[vars\]\s*$([\s\S]*?)(?=^\[|(?![\s\S]))/m,
+      (_table, body: string) => `[vars]\n${varLines.join("\n")}${body.replace(ours, "")}`,
+    );
   } else {
     config += `\n[vars]\n${varLines.join("\n")}\n`;
   }

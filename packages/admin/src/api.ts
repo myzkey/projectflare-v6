@@ -1,6 +1,7 @@
 import type {
   AccessUser,
   ApiToken,
+  SystemUpdateOverview,
   AutomationRule,
   AutomationRun,
   ProjectMetrics,
@@ -275,6 +276,10 @@ export const api = {
     body: { name: string; access_level: "read" | "write"; project_ids: string[] | null; expires_in_days: number },
   ) => postJson<CreatedApiToken>(`/api/workspaces/${workspaceId}/api-tokens`, body),
   revokeApiToken: (tokenId: string) => deleteJson<ApiToken>(`/api/api-tokens/${encodeURIComponent(tokenId)}`),
+  /** Updating the installation (admins of the organization it was set up with). */
+  systemUpdate: () => requestJson<SystemUpdateOverview>("/api/system/update"),
+  checkSystemUpdate: () => postJson<SystemUpdateOverview>("/api/system/update/check", {}),
+  requestSystemUpdate: (tag: string) => postJson<SystemUpdateOverview>("/api/system/update", { tag }),
   invokePluginRoute: (workspaceId: string, pluginId: string, routeName: string, body: unknown) =>
     postJson<unknown>(
       `/api/workspaces/${workspaceId}/plugins/${encodeURIComponent(pluginId)}/routes/${encodeURIComponent(routeName)}`,

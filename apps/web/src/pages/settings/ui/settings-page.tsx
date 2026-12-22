@@ -30,21 +30,22 @@ import {
 } from "@/entities/member";
 import { usePermissions, useSession, useUpdateWorkspace } from "@/entities/project";
 import { InviteButton } from "@/features/invite-member";
+import { SystemUpdatePanel } from "@/features/manage-system-update";
 import type { WorkspaceRole } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { formatDate, notify } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
 import { settingsNs } from "../i18n";
 
-const tabs = ["general", "members", "invitations"] as const;
+const tabs = ["general", "members", "invitations", "system"] as const;
 
-/** The organization: its name, its members and their roles, and invitations (?tab=). */
+/** The organization: its name, its members and their roles, invitations, and updating the installation (?tab=). */
 export function SettingsPage() {
   const { t } = useAppTranslation(settingsNs);
   const { workspace } = useSession();
   const { isWorkspaceAdmin } = usePermissions();
   const [tab, setTab] = useQueryState("tab", parseAsStringLiteral(tabs).withDefault("general"));
-  const visibleTabs = tabs.filter((value) => value !== "invitations" || isWorkspaceAdmin);
+  const visibleTabs = tabs.filter((value) => (value !== "invitations" && value !== "system") || isWorkspaceAdmin);
   const workspaceId = workspace?.id ?? null;
 
   return (
@@ -64,6 +65,7 @@ export function SettingsPage() {
       {tab === "general" && <GeneralSettings key={workspace?.name} />}
       {tab === "members" && <WorkspaceMembers workspaceId={workspaceId} />}
       {tab === "invitations" && isWorkspaceAdmin && <Invitations workspaceId={workspaceId} />}
+      {tab === "system" && isWorkspaceAdmin && <SystemUpdatePanel />}
     </PageColumn>
   );
 }

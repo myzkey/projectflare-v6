@@ -1047,3 +1047,87 @@ describe("React app", () => {
     expect(within(form).getByRole("combobox", { name: "Project role" })).toHaveProperty("value", "editor");
   });
 });
+
+describe("System update", () => {
+  const overview = (changes: Record<string, unknown> = {}) => ({
+    running: { version: "v1.1.0", build: "111111111111", tag: "v1.1.0", commit_sha: "1".repeat(40) },
+    latest: {
+      tag: "v1.2.0",
+      commit_sha: "2".repeat(40),
+      name: "v1.2.0",
+      notes: "- Faster boards",
+      url: "https://github.com/myzkey/projectflare/releases/tag/v1.2.0",
+      published_at: "2026-12-20T00:00:00.000Z",
+    },
+    checked_at: "2026-12-21T00:00:00.000Z",
+    check_error: null,
+    update_available: true,
+    hook_configured: true,
+    active: null,
+    updates: [],
+    deployments: [],
+    ...changes,
+  });
+  let current: ReturnType<typeof overview>;
+  let requestedTag: string | null;
+
+  beforeEach(() => {
+    localStorage.setItem("projectflare.locale", "en");
+    requestedTag = null;
+    current = overview();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
+        const url = path.split("?")[0];
+        if (url === "/api/system/update" && init?.method === "POST") {
+          requestedTag = JSON.parse(String(init.body)).tag;
+          current = overview({
+            active: {
+              id: "upd_1",
+              tag: "v1.2.0",
+              commit_sha: "2".repeat(40),
+              status: "requested",
+              requested_at: "2026-12-22T00:00:00.000Z",
+            },
+          });
+        }
+        const body = url === "/api/system/update" ? current : responses[url as keyof typeof responses];
+        if (!body) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
+        return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+      }),
+    );
+  });
+
+  afterEach(() => {
+    cleanup();
+    window.history.replaceState(null, "", "/");
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  it("updates to the latest release after a confirmation, then shows the progress", async () => {
+    window.history.replaceState(null, "", "/settings?tab=system");
+    render(<App />);
+
+    expect(await screen.findByText("v1.2.0 is available.")).toBeTruthy();
+    expect(screen.getByText("v1.1.0 (111111111111)")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Update now" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Update" }));
+
+    expect(await screen.findByText("Updating to v1.2.0")).toBeTruthy();
+    expect(screen.getByText("Waiting for the build to start")).toBeTruthy();
+    expect(requestedTag).toBe("v1.2.0");
+    expect(screen.queryByRole("button", { name: "Update now" })).toBeNull();
+  });
+
+  it("says when there is no release, and how to set up the deploy hook", async () => {
+    current = overview({ latest: null, update_available: false, hook_configured: false });
+    window.history.replaceState(null, "", "/settings?tab=system");
+    render(<App />);
+
+    expect(await screen.findByText("There is no official release yet.")).toBeTruthy();
+    expect(screen.getByText(/DEPLOY_HOOK_URL/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Update now" })).toBeNull();
+  });
+});

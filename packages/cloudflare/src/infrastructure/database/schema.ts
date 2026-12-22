@@ -191,6 +191,45 @@ export type ProjectsTable = {
   last_task_number: Generated<number>;
 };
 
+export type SystemDeploymentsTable = {
+  id: string;
+  tag: string | null;
+  commit_sha: string;
+  version_id: string | null;
+  source: string;
+  update_id: string | null;
+  build_uuid: string | null;
+  deployed_at: string;
+};
+
+export type SystemReleaseChecksTable = {
+  id: string;
+  checked_at: string;
+  tag: string | null;
+  commit_sha: string | null;
+  name: string | null;
+  notes: string | null;
+  url: string | null;
+  published_at: string | null;
+  error: string | null;
+};
+
+export type SystemUpdatesTable = {
+  id: string;
+  tag: string;
+  commit_sha: string;
+  from_build: string | null;
+  status: string;
+  active_lock: string | null;
+  requested_by_user_id: string | null;
+  hook_build_uuid: string | null;
+  build_uuid: string | null;
+  error: string | null;
+  requested_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+};
+
 export type TaskCategoriesTable = {
   id: string;
   project_id: string;
@@ -391,6 +430,9 @@ export type Database = {
   plugin_kv: PluginKvTable;
   project_members: ProjectMembersTable;
   projects: ProjectsTable;
+  system_deployments: SystemDeploymentsTable;
+  system_release_checks: SystemReleaseChecksTable;
+  system_updates: SystemUpdatesTable;
   task_categories: TaskCategoriesTable;
   task_comments: TaskCommentsTable;
   task_dependencies: TaskDependenciesTable;

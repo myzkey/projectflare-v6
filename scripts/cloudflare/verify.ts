@@ -1,28 +1,36 @@
 /**
  * Checks a deployment through /api/health: it must be ok, run the build just deployed, and have every migration.
+ * Answers "behind_access" when Cloudflare Access answers instead (its sign-in page): the deploy script then checks
+ * through the Cloudflare API.
  *   node scripts/cloudflare/verify.ts https://projectflare.example.workers.dev [build]
  */
 import { readdirSync } from "node:fs";
 import { type HealthReport, healthProblems, latestMigration, retryDelay } from "./lib.ts";
+import { isAccessSignIn } from "./release.ts";
 
 export async function verifyDeployment(
   url: string,
   expected: { build: string; migration: string | null },
   attempts = 6,
-): Promise<void> {
+): Promise<"healthy" | "behind_access"> {
   const healthUrl = new URL("/api/health", url).toString();
   let problems: string[] = [];
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
       const response = await fetch(healthUrl, {
         headers: { accept: "application/json" },
+        redirect: "manual",
         signal: AbortSignal.timeout(10_000),
       });
+      if (isAccessSignIn(response.status, response.headers.get("location"), response.headers.get("content-type"))) {
+        console.log(`[projectflare] ${healthUrl} is behind Cloudflare Access`);
+        return "behind_access";
+      }
       const report = (await response.json().catch(() => null)) as HealthReport | null;
       problems = healthProblems(response.status, report, expected);
       if (!problems.length) {
         console.log(`[projectflare] ${healthUrl} is healthy (build ${expected.build})`);
-        return;
+        return "healthy";
       }
     } catch (error) {
       problems = [`request failed: ${error instanceof Error ? error.message : String(error)}`];

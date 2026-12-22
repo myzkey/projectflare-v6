@@ -6,6 +6,7 @@ export const settingsEn = {
     general: "General",
     members: "Members",
     invitations: "Invitations",
+    system: "System",
   },
   general: "Organization",
   name: "Organization name",

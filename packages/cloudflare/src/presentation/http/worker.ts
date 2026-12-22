@@ -90,6 +90,7 @@ import { handleMcpRequest } from "../mcp/mcp-route";
 import { healthResponse } from "./health";
 import { memberRoutes } from "./member-routes";
 import { tokenRoutes } from "./token-routes";
+import { systemUpdateRoutes } from "./system-update-routes";
 import { htmlResponse, json, jsonError } from "./responses";
 import {
   findProjectIdForGitHubRepository,
@@ -247,6 +248,7 @@ export const apiHandlers = {
   ...tokenRoutes,
   ...historyRoutes,
   ...inboxRoutes,
+  ...systemUpdateRoutes,
 } satisfies Record<ApiRoute, RouteHandler>;
 
 async function handleQueue(batch: MessageBatch<ProjectFlareQueueMessage>, env: Env): Promise<void> {

@@ -107,19 +107,17 @@ Worker の URL を開き直すと、Access のログイン画面が出ます。�
 **最初にサインインした人が、組織のオーナーになります。** 管理者になる人が最初にサインインしてください。
 ほかの人は、組織設定のメンバー画面から招待します。
 
-## 4. 自動アップデートを有効にする
+## 4. アップデートの準備をする
 
-本家の更新を毎日取り込むワークフロー（`.github/workflows/sync-upstream.yml`）を使います。デプロイボタンが作るリポジトリには `.github/` がコピーされないので、最初に一度だけ手で追加します。
+新しいバージョンが公開されたら、ProjectFlare の **組織設定 → システム → 今すぐアップデート** で更新します。そのための設定が、最初に一度だけ必要です。
 
-1. 本家の [`.github/workflows/sync-upstream.yml`](https://github.com/myzkey/projectflare/blob/main/.github/workflows/sync-upstream.yml) を開き、**Raw** の内容をコピーします。
-2. GitHub で作られたリポジトリを開き、**Add file → Create new file** を選びます。ファイル名に `.github/workflows/sync-upstream.yml` と入力し、コピーした内容を貼り付けて main にコミットします（このコミットでも一度デプロイが走ります）。
-3. **Actions** タブを開きます。ワークフローを有効にするボタンが出ていれば押します。
-4. 左の一覧から **Sync upstream** を選び、**Run workflow** で一度手動で実行して、成功することを確かめます。
+1. Cloudflare ダッシュボードで **Workers & Pages → 作った Worker → Settings → Build → Deploy Hooks** を開き、**Create** で Deploy Hook を作ります。ブランチは `main` にします。表示された URL をコピーします。
+2. **Settings → Variables and Secrets → Add** で、種類を **Secret**、名前を `DEPLOY_HOOK_URL` にして、コピーした URL を貼り付けて保存します。
 
-ワークフロー自体は自動では更新されません（GitHub の制限で、ワークフローは自分のファイルを書き換えられません）。本家のワークフローが変わったときは、同じ手順で貼り直してください。
+これで、アップデートボタンを押すと Cloudflare がそのリリースを取得してビルドし、データベースの更新とデプロイまでを行います。GitHub のリポジトリに何かを追加したり、トークンを作ったりする必要はありません。仕組みや失敗したときの扱いは [docs/updates.md](updates.md) にあります。
 
-以後は毎日、本家の更新がコミットされ、そのたびに自動でデプロイされます。
-本家の更新で `wrangler.toml` が変わったときだけは自動では取り込まず、Issue でお知らせします。`wrangler.toml` と、デプロイボタンが書き換えた `package.json` の `name` は、更新でも上書きされません。
+> この URL を知っている人は誰でもビルドを始められます。Secret として登録し、ほかの場所には貼らないでください。
+> リポジトリへの push でビルドが走っても、勝手に新しいバージョンにはなりません（最後に入れたリリースがそのままデプロイされます）。
 
 ## うまくいかないとき
 

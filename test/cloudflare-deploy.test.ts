@@ -128,6 +128,18 @@ describe("renderWranglerConfig", () => {
     expect(merged).toContain('INVITE_FROM_EMAIL = "invites@example.com"');
   });
 
+  it("always writes the release tag and commit, so keep_vars never keeps an earlier deploy's", () => {
+    expect(config).toContain('RELEASE_TAG = ""');
+    const release = renderWranglerConfig(
+      `${template}\n[vars]\nRELEASE_TAG = "v0.0.1"\nINVITE_FROM_EMAIL = "invites@example.com"\n`,
+      settings,
+      { d1Id, version: "v1.2.0", build: "0123456789ab", tag: "v1.2.0", commit: "0123456789ab".padEnd(40, "0") },
+    );
+    expect(release.match(/^RELEASE_TAG = .*$/gm)).toEqual(['RELEASE_TAG = "v1.2.0"']);
+    expect(release).toContain(`SOURCE_COMMIT = "${"0123456789ab".padEnd(40, "0")}"`);
+    expect(release).toContain('INVITE_FROM_EMAIL = "invites@example.com"');
+  });
+
   it("leads its paths back to the repository from the folder it is written to", () => {
     // Written to .wrangler/generated.toml: Wrangler reads main, assets and migrations from .wrangler/.
     const nested = renderWranglerConfig(template, settings, { d1Id, version: "v", build: "b" }, "..");

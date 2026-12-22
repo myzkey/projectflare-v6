@@ -404,3 +404,53 @@ export type AutomationRun = {
   started_at: string;
   finished_at: string | null;
 };
+
+export type SystemUpdateStatus = "requested" | "building" | "deployed" | "failed";
+
+export type SystemUpdate = {
+  id: string;
+  tag: string;
+  commit_sha: string;
+  from_build: string | null;
+  status: SystemUpdateStatus;
+  requested_by_user_id: string | null;
+  hook_build_uuid: string | null;
+  build_uuid: string | null;
+  error: string | null;
+  requested_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+};
+
+export type SystemDeployment = {
+  id: string;
+  tag: string | null;
+  commit_sha: string;
+  version_id: string | null;
+  source: "update" | "push";
+  update_id: string | null;
+  build_uuid: string | null;
+  deployed_at: string;
+};
+
+export type Release = {
+  tag: string;
+  commit_sha: string;
+  name: string | null;
+  notes: string | null;
+  url: string | null;
+  published_at: string | null;
+};
+
+/** GET /api/system/update: what runs, the latest release, and the update in progress. */
+export type SystemUpdateOverview = {
+  running: { version: string; build: string | null; tag: string | null; commit_sha: string | null };
+  latest: Release | null;
+  checked_at: string | null;
+  check_error: string | null;
+  update_available: boolean;
+  hook_configured: boolean;
+  active: SystemUpdate | null;
+  updates: SystemUpdate[];
+  deployments: SystemDeployment[];
+};

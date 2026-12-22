@@ -85,13 +85,11 @@ In **Settings → Variables and Secrets**, add as **Secret**:
 
 ## Updates
 
-Updates come from `.github/workflows/sync-upstream.yml`. A fork contains it: enable it once under the fork's **Actions** tab. A repository made by the deploy button does not, because the button leaves `.github/` out of the copy: add the file once by hand (**Add file → Create new file**, path `.github/workflows/sync-upstream.yml`, contents of the upstream file), then enable it.
+Update from the app: **Organization settings → System → Update now** installs the latest official release. Set it up
+once: create a deploy hook (**Workers & Pages → the Worker → Settings → Build → Deploy Hooks**, branch `main`) and add
+its URL as the secret `DEPLOY_HOOK_URL`. See [updates.md](updates.md) for how it works, what a push deploys and how
+failures are handled.
 
-- Every day it checks the upstream repository. **stable** follows the latest release, **edge** the main branch. Choose with the repository variable `PROJECTFLARE_UPDATE_CHANNEL` (**Settings → Secrets and variables → Actions → Variables**).
-- **stable** follows `main` until the upstream repository publishes its first release.
-- When your fork has no changes of its own, it fast-forwards `main`, and Workers Builds deploys the update.
-- A repository made by the deploy button has a history of its own, its resource ids in `wrangler.toml` and its own `name` in `package.json`: the update is applied as one new commit with the upstream files, keeping your `wrangler.toml`, `.github/workflows` and that `name`. If an update changes `wrangler.toml` itself, an issue asks you to copy that change by hand.
-- When your fork has its own commits, it opens a pull request instead of overwriting them.
-- When an update changes the workflows themselves, or anything fails, it opens an issue. Your running app is not touched.
-
-You can also run it by hand: **Actions → Sync upstream → Run workflow**.
+The GitHub Actions workflow `.github/workflows/sync-upstream.yml` is no longer needed. It still works for a fork that
+follows the upstream repository's files, but once an update has been installed from the app, builds keep deploying
+that release until the next update from the app.

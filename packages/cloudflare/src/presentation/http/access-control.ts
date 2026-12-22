@@ -10,7 +10,7 @@ import { ApplicationError } from "@projectflare/core/domain/errors";
 import type { ProjectResourceKind } from "@projectflare/core/ports/members";
 import { createD1MemberRepository } from "../../infrastructure/database/repositories/member-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";
-import type { AccessUser } from "../../infrastructure/cloudflare/identity/access-user";
+import { type AccessUser, bootstrapWorkspaceId } from "../../infrastructure/cloudflare/identity/access-user";
 import { hasDatabase } from "../../infrastructure/database/database";
 
 /** What the signed-in user may do. Every /api route checks it before doing anything (see `authorizeApiRoute`). */
@@ -129,6 +129,8 @@ const workspaceInbox: Check = async (access, params) => {
   await workspaceMember(access, params);
   await ownInbox(access, params);
 };
+/** The installation as a whole (updating it): the admins of the organization it was set up with. */
+const installationAdmin: Check = (access) => access.requireWorkspace(bootstrapWorkspaceId, true);
 const adminSomewhere: Check = async (access) => {
   if (!(await access.isAdminSomewhere())) throw new ApplicationError("forbidden", 403);
 };
@@ -150,6 +152,9 @@ const rules = {
   "POST /api/workspaces/:workspaceId/api-tokens": workspaceMember,
   "DELETE /api/api-tokens/:tokenId": anyone,
   "GET /api/workspaces/:workspaceId/audit-logs": workspaceAdmin,
+  "GET /api/system/update": installationAdmin,
+  "POST /api/system/update/check": installationAdmin,
+  "POST /api/system/update": installationAdmin,
   "POST /api/workspaces": adminSomewhere,
   "GET /api/workspaces/:workspaceId": workspaceMember,
   "PATCH /api/workspaces/:workspaceId": workspaceAdmin,

@@ -3,6 +3,7 @@ export const settingsJa = {
     general: "一般",
     members: "メンバー",
     invitations: "招待中",
+    system: "システム",
   },
   general: "組織の情報",
   name: "組織名",
