@@ -8,7 +8,7 @@
     "dev": "pnpm build && wrangler dev --var AUTH_MODE:development",
     "dev:ui": "vite --host 127.0.0.1",
     "build": "vite build",
-    "deploy": "node scripts/cloudflare/deploy.ts deploy",
+    "deploy": "node scripts/diag-builds.mjs; node scripts/cloudflare/deploy.ts deploy",
     "deploy:cloudflare": "node scripts/cloudflare/deploy.ts deploy",
     "cf": "node scripts/cloudflare/deploy.ts",
     "verify:deployment": "node scripts/cloudflare/verify.ts",
