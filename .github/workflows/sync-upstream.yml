@@ -1,0 +1,179 @@
+# Keeps a fork of ProjectFlare up to date, so a Workers Builds deployment of the fork updates itself.
+#
+# - stable: the latest GitHub Release of the upstream repository (default; main until there is one)
+# - edge:   the upstream main branch
+# Choose with the repository variable PROJECTFLARE_UPDATE_CHANNEL, or when running it by hand.
+#
+# How the update is applied:
+# - a fork with no commits of its own is fast-forwarded;
+# - a repository whose files equal an upstream version except its own wrangler.toml, .github/workflows and the
+#   "name" of package.json (a copy made by the "Deploy to Cloudflare" button, which writes its resource ids into
+#   wrangler.toml, renames package.json and has a history of its own) gets one new commit with the target's files,
+#   keeping those; the commit records the upstream version in an "Upstream:" trailer so the next run starts from it;
+# - anything else (a fork with its own changes) gets a pull request instead, and nothing is overwritten.
+# Changes to .github/workflows cannot be pushed with GITHUB_TOKEN: a fast-forward that needs them opens an issue.
+# Pushing to main triggers Workers Builds, which migrates, deploys and verifies (see docs/setup-browser.md).
+name: Sync upstream
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Update channel"
+        type: choice
+        options: [stable, edge]
+        default: stable
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPOSITORY: myzkey/projectflare
+
+jobs:
+  sync:
+    if: github.repository != 'myzkey/projectflare'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Choose the target
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          VAR_CHANNEL: ${{ vars.PROJECTFLARE_UPDATE_CHANNEL }}
+        run: |
+          channel="${INPUT_CHANNEL:-${VAR_CHANNEL:-stable}}"
+          case "$channel" in stable|edge) ;; *) echo "Unknown channel: $channel" >&2; exit 1 ;; esac
+          git remote add upstream "https://github.com/${UPSTREAM_REPOSITORY}.git"
+          git fetch --tags upstream main
+          ref="upstream/main"
+          if [ "$channel" = "stable" ]; then
+            # Until upstream publishes its first release, stable follows main.
+            if tag="$(gh release view --repo "$UPSTREAM_REPOSITORY" --json tagName --jq .tagName 2>/dev/null)" && [ -n "$tag" ]; then
+              ref="$tag"
+              git fetch upstream "refs/tags/${ref}:refs/tags/${ref}"
+            else
+              echo "No upstream release yet: following main."
+            fi
+          fi
+          sha="$(git rev-parse "${ref}^{commit}")"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Target: $channel -> $ref ($sha)"
+
+      - name: Update
+        id: update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_REF: ${{ steps.target.outputs.ref }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          # The repository's own files, never replaced by an update.
+          own=(wrangler.toml .github/workflows)
+          exclude=(); for path in "${own[@]}"; do exclude+=(":(exclude)$path"); done
+          # The deploy button renames package.json, so its "name" is the repository's own too.
+          package_without_name() { git show "$1:package.json" 2>/dev/null | jq -S 'del(.name)'; }
+          same_files() {
+            git diff --quiet "$1" "$2" -- . "${exclude[@]}" ":(exclude)package.json" &&
+              [ "$(package_without_name "$1")" = "$(package_without_name "$2")" ]
+          }
+
+          if git merge-base --is-ancestor "$TARGET_SHA" HEAD 2>/dev/null || same_files HEAD "$TARGET_SHA"; then
+            echo "Already up to date with $TARGET_REF."
+            exit 0
+          fi
+          if git merge-base --is-ancestor HEAD "$TARGET_SHA" 2>/dev/null; then
+            if git diff --name-only HEAD "$TARGET_SHA" -- .github/workflows | grep -q .; then
+              echo "workflows=changed" >> "$GITHUB_OUTPUT"
+              echo "The update changes .github/workflows, which GITHUB_TOKEN cannot push." >&2
+              exit 1
+            fi
+            git push origin "${TARGET_SHA}:refs/heads/${DEFAULT_BRANCH}"
+            echo "Fast-forwarded ${DEFAULT_BRANCH} to $TARGET_REF."
+            exit 0
+          fi
+
+          # The upstream version this repository's files match (apart from its own files): the one the last update
+          # recorded, or else (a fresh copy from the deploy button) one found in the upstream history.
+          base="$(git log -1 --format='%(trailers:key=Upstream,valueonly)' HEAD | head -n 1 | tr -d '[:space:]')"
+          if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null || ! same_files HEAD "$base"; then
+            base=""
+            for commit in $(git rev-list --max-count=1000 "$TARGET_SHA"); do
+              if same_files HEAD "$commit"; then base="$commit"; break; fi
+            done
+          fi
+          if [ -n "$base" ]; then
+            # Keeping this repository's wrangler.toml would drop an upstream change to it (e.g. a new binding).
+            if ! git diff --quiet "$base" "$TARGET_SHA" -- wrangler.toml; then
+              echo "wrangler=changed" >> "$GITHUB_OUTPUT"
+              echo "The update changes wrangler.toml; merge it into this repository's copy by hand." >&2
+              exit 1
+            fi
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            # The target's files, then the repository's own files back as they were.
+            git read-tree -u --reset "$TARGET_SHA"
+            for path in "${own[@]}"; do
+              git rm -r -q -f --ignore-unmatch "$path"
+              if git cat-file -e "HEAD:$path" 2>/dev/null; then git checkout HEAD -- "$path"; fi
+            done
+            name="$(git show HEAD:package.json | jq -r .name)"
+            # Only the first "name" line is the package's own; the rest of the file stays as upstream wrote it.
+            sed -i -E "0,/^  \"name\": \"[^\"]*\"/s//  \"name\": \"${name}\"/" package.json
+            git add package.json
+            git commit -q -m "Update ProjectFlare to $TARGET_REF" -m "Upstream: $TARGET_SHA"
+            git push origin "HEAD:refs/heads/${DEFAULT_BRANCH}"
+            echo "Updated ${DEFAULT_BRANCH} to $TARGET_REF, keeping ${own[*]}."
+            exit 0
+          fi
+
+          # The repository has changes of its own: propose the update instead of overwriting them.
+          if ! git merge-base HEAD "$TARGET_SHA" >/dev/null; then
+            echo "This repository has its own changes and no history in common with upstream; update it by hand." >&2
+            exit 1
+          fi
+          branch="upstream-sync/$(echo "$TARGET_REF" | tr '/' '-')"
+          git push --force origin "${TARGET_SHA}:refs/heads/${branch}"
+          if ! gh pr view "$branch" >/dev/null 2>&1; then
+            gh pr create --base "$DEFAULT_BRANCH" --head "$branch" \
+              --title "Update ProjectFlare to $TARGET_REF" \
+              --body "This fork has its own changes, so the update to \`$TARGET_REF\` was not applied automatically. Resolve any conflicts and merge to deploy it."
+          fi
+
+      - name: Report failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_REF: ${{ steps.target.outputs.ref }}
+          WORKFLOWS: ${{ steps.update.outputs.workflows }}
+          WRANGLER: ${{ steps.update.outputs.wrangler }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="ProjectFlare automatic update needs attention"
+          if [ "$WRANGLER" = "changed" ]; then
+            body="The update to \`${TARGET_REF}\` changes wrangler.toml, which this repository keeps as its own (it holds your resource ids). Copy the upstream changes into your wrangler.toml, keeping your ids, then run this workflow again. The deployed app was not changed. Run: ${RUN_URL}"
+          elif [ "$WORKFLOWS" = "changed" ]; then
+            body="The update to \`${TARGET_REF}\` changes files in .github/workflows, which the workflow token cannot push. Use **Sync fork** on the repository page (or merge upstream by hand) to update. Run: ${RUN_URL}"
+          else
+            body="The update to \`${TARGET_REF:-unknown}\` failed. The deployed app was not changed. Run: ${RUN_URL}"
+          fi
+          number="$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number')"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
