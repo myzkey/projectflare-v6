@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { workspaceTasksKey } from "./workspace-task-queries";
 import { api, type Task, type TaskStatusDefinition } from "@/shared/api";
+import { registerTaskKeys } from "@/shared/routing";
 import { createTaskClassifier } from "../model/task-filters";
 
 const none: never[] = [];
@@ -17,7 +18,12 @@ export const taskKeys = {
 export function useTasks(projectId: string | null) {
   const query = useQuery({
     queryKey: taskKeys.list(projectId),
-    queryFn: () => api.tasks(projectId ?? ""),
+    queryFn: async () => {
+      const tasks = await api.tasks(projectId ?? "");
+      // Task URLs carry their keys: routing learns them with the tasks.
+      registerTaskKeys(tasks);
+      return tasks;
+    },
     enabled: Boolean(projectId),
   });
   return { tasks: query.data ?? (none as Task[]), isPending: query.isPending };

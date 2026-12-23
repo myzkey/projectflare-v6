@@ -15,7 +15,13 @@ import {
   type TaskStatus,
   type TaskStatusDefinition,
 } from "../../domain/task";
-import type { TaskCreateInput, TaskUpdateInput, TaskUpdatePatch, TaskUseCasePorts } from "../../ports/tasks";
+import type {
+  ProjectTaskFigures,
+  TaskCreateInput,
+  TaskUpdateInput,
+  TaskUpdatePatch,
+  TaskUseCasePorts,
+} from "../../ports/tasks";
 
 const MAX_TASK_DEPTH = 3;
 
@@ -45,6 +51,22 @@ export async function listWorkspaceTasksUseCase(
     limit: limit + 1,
   });
   return { tasks: tasks.slice(0, limit), truncated: tasks.length > limit };
+}
+
+/**
+ * How many open tasks each project has, and how many of them are overdue, counted in the database: the sidebar shows
+ * these on every page. `today` is the reader's date (YYYY-MM-DD), as due dates are days without a time zone.
+ */
+export async function projectTaskFiguresUseCase(
+  input: { projectIds: string[]; today: unknown },
+  ports: TaskUseCasePorts,
+): Promise<ProjectTaskFigures[]> {
+  const today =
+    typeof input.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.today)
+      ? input.today
+      : ports.clock.now().slice(0, 10);
+  if (!input.projectIds.length) return [];
+  return ports.tasks.figuresByProject(input.projectIds, today);
 }
 
 /** The organization's task with this key (PF-142, case ignored); the caller checks the person may see its project. */

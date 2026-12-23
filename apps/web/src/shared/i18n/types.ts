@@ -52,7 +52,10 @@ export type Translate<T> = <Key extends TranslationKey<T>>(
 /** A translation namespace, owned by the slice that uses it. */
 export type Namespace<T> = {
   name: string;
+  /** Japanese and English, always loaded. */
   resources: Partial<Record<Locale, unknown>>;
+  /** The other languages' translations, loaded when one of them is chosen. */
+  others?: () => Promise<Partial<Record<Locale, unknown>>>;
   /** Only carries the resource type. */
   readonly shape?: T;
 };

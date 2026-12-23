@@ -112,6 +112,8 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
           name: patch.name,
           slug: patch.slug,
           key: patch.key,
+          icon: patch.icon,
+          color: patch.color,
           description: patch.description,
           status: patch.status,
           starts_on: patch.starts_on,

@@ -28,6 +28,8 @@ function createPorts() {
       findTaskProjectId: vi.fn(async (taskId: string) => (taskId.startsWith("foreign") ? "project_2" : "project_1")),
       listComments: vi.fn(async (_taskId, options) => comments.slice(0, options.limit)),
       createComment: vi.fn(async () => undefined),
+      findComment: vi.fn(async () => null),
+      updateComment: vi.fn(async () => undefined),
       findTaskNotificationTarget: vi.fn(async () => null),
     },
   };

@@ -3,9 +3,16 @@ import type { commonJa } from "./ja";
 
 export const commonEn = {
   dismiss: "Dismiss",
+  enlargeImage: "Enlarge image",
+  openOriginal: "Open the original in a new tab",
+  downloadImage: "Download image",
+  copyImage: "Copy image",
+  imageCopied: "Image copied",
+  imageCopyFailed: "The image could not be copied",
   menu: "Menu",
   closeMenu: "Close menu",
   loading: "Loading ProjectFlare",
+  loadingContent: "Loading",
   unknown: "Unknown",
   edit: "Edit",
   save: "Save",

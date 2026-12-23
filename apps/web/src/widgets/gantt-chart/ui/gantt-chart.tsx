@@ -14,6 +14,8 @@ import {
   SegmentedItem,
   Stack,
   Text,
+  ListSkeleton,
+  Skeleton,
 } from "@projectflare/ui";
 import { CalendarDays, Link2, Maximize2 } from "lucide-react";
 import { parseAsBoolean, parseAsStringLiteral, useQueryState } from "nuqs";
@@ -39,7 +41,7 @@ const scales = ["day", "week", "month"] as const satisfies readonly GanttScale[]
 /** A project's scheduled tasks on a timeline; bars can be dragged to change their dates. */
 export function GanttChart(props: { projectId: string | null; onOpenTask(id: string): void }) {
   const { t, locale } = useAppTranslation(ganttNs);
-  const { tasks } = useTasks(props.projectId);
+  const { tasks, isPending } = useTasks(props.projectId);
   const statuses = useTaskStatuses(props.projectId);
   const statusLabel = useStatusLabel();
   const classifier = useTaskClassifier(props.projectId);
@@ -103,7 +105,11 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
         <Inline gap="md" justify="between" wrap={true}>
           <Inline gap="md" wrap={true}>
             <Text size="sm" tone="muted" numeric={true}>
-              {t("datedCount", { dated: datedCount, total: tasks.length })}
+              {isPending ? (
+                <Skeleton shape="caption" width="lg" />
+              ) : (
+                t("datedCount", { dated: datedCount, total: tasks.length })
+              )}
             </Text>
             <CheckboxField
               label={t("showUndated")}
@@ -151,38 +157,43 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
               compactLabel={true}
               onClick={() => setDependenciesOpen(true)}
             >
-              {`${t("dependencies")} ${dependencies.length}`}
+              {isPending ? t("dependencies") : `${t("dependencies")} ${dependencies.length}`}
             </Button>
           </Inline>
         </Inline>
-        <Gantt
-          ref={ganttRef}
-          label={t("title")}
-          rows={rows}
-          links={links}
-          scale={scale}
-          locale={locale}
-          todayLabel={t("today")}
-          undatedLabel={t("undated")}
-          nameHeader={t("columns.task")}
-          columns={columns}
-          emptyLabel={t("empty")}
-          onRowClick={props.onOpenTask}
-          onRowChange={
-            canEdit
-              ? (id, dates) => {
-                  const task = tasks.find((candidate) => candidate.id === id);
-                  if (task) updateTask.mutate({ task, patch: { starts_on: dates.start, due_on: dates.end } });
-                }
-              : undefined
-          }
-          dragHint={t("dragHint")}
-          previousLabel={t("previous")}
-          nextLabel={t("next")}
-          narrowHint={t("landscape")}
-          onScaleChange={(next) => void setScale(next)}
-          autoFit={scaleParam === null}
-        />
+        {/* The chart fits its scale to the tasks when it opens: it waits for them, with rows in its place. */}
+        {isPending ? (
+          <ListSkeleton label={t("title")} rows={8} rowHeight="sm" />
+        ) : (
+          <Gantt
+            ref={ganttRef}
+            label={t("title")}
+            rows={rows}
+            links={links}
+            scale={scale}
+            locale={locale}
+            todayLabel={t("today")}
+            undatedLabel={t("undated")}
+            nameHeader={t("columns.task")}
+            columns={columns}
+            emptyLabel={t("empty")}
+            onRowClick={props.onOpenTask}
+            onRowChange={
+              canEdit
+                ? (id, dates) => {
+                    const task = tasks.find((candidate) => candidate.id === id);
+                    if (task) updateTask.mutate({ task, patch: { starts_on: dates.start, due_on: dates.end } });
+                  }
+                : undefined
+            }
+            dragHint={t("dragHint")}
+            previousLabel={t("previous")}
+            nextLabel={t("next")}
+            narrowHint={t("landscape")}
+            onScaleChange={(next) => void setScale(next)}
+            autoFit={scaleParam === null}
+          />
+        )}
         <GanttLegend label={t("legend")} items={legend} />
       </Stack>
 

@@ -81,3 +81,61 @@ export function NotificationItem({
     </li>
   );
 }
+
+export type AnnouncementEntryProps = {
+  /** A lucide icon for what it is (an announcement, an update). */
+  icon: ReactNode;
+  title: string;
+  /** Who and when: "Sato · 2 days ago". */
+  meta: ReactNode;
+  /** The full time, as a tooltip on the meta. */
+  metaTitle?: string;
+  unread?: boolean;
+  /** Read out for unread items ("Unread"), as the dot is not. */
+  unreadLabel?: string;
+  /** The text in full (e.g. rendered Markdown), links and buttons. */
+  children?: ReactNode;
+  /** Controls at the end, such as "mark as read". */
+  actions?: ReactNode;
+};
+
+/** One announcement in a <NotificationList>: an icon, its title, who and when, and all of its text. */
+export function AnnouncementEntry({
+  icon,
+  title,
+  meta,
+  metaTitle,
+  unread = false,
+  unreadLabel,
+  children,
+  actions,
+}: AnnouncementEntryProps) {
+  return (
+    <li className="flex min-w-0 items-start gap-2.5 border-t border-line-soft py-3 first:border-t-0">
+      <span
+        aria-hidden
+        className="grid size-7 shrink-0 place-items-center rounded-full bg-subtle text-fg-muted [&_svg]:size-4"
+      >
+        {icon}
+      </span>
+      <div className="grid min-w-0 flex-1 gap-1.5">
+        <div className="min-w-0">
+          <strong className={unread ? "block font-semibold text-fg" : "block font-medium text-fg-muted"}>
+            {unread && unreadLabel && <span className="sr-only">{unreadLabel}: </span>}
+            {title}
+          </strong>
+          <span title={metaTitle} className="block text-xs text-fg-subtle tabular-nums">
+            {meta}
+          </span>
+        </div>
+        {children && <div className="grid min-w-0 gap-2 text-sm text-fg-muted">{children}</div>}
+      </div>
+      {(unread || actions) && (
+        <div className="flex shrink-0 items-center gap-1.5 pt-0.5 max-md:-my-2 max-md:gap-0 max-md:pt-0 max-md:[&_button]:size-tap">
+          {actions}
+          {unread && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-focus" />}
+        </div>
+      )}
+    </li>
+  );
+}

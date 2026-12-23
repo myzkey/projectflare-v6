@@ -4,6 +4,8 @@ import type { taskDetailJa } from "./ja";
 export const taskDetailEn = {
   copyLink: "Copy link",
   linkCopied: "Link copied",
+  copyKey: "Copy {{key}}",
+  keyCopied: "Copied {{key}}",
   subtasksDone: "{{done}} of {{total}} done",
   subtaskTitle: "Subtask title",
   links: "Links",
@@ -17,6 +19,8 @@ export const taskDetailEn = {
   addSubtask: "Add subtask",
   noSubtasks: "No subtasks.",
   history: "History",
+  activity: "Activity",
+  activityEmpty: "No comments or changes yet.",
   historyEmpty: "No changes yet.",
   showOlder: "Show older",
   createdTask: "Created the task",

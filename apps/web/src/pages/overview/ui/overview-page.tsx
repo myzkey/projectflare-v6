@@ -7,31 +7,24 @@ import {
   CardGrid,
   Inline,
   Panel,
+  SkeletonLines,
   SplitLayout,
-  StatCard,
   useDragReorder,
 } from "@projectflare/ui";
 import { LayoutDashboard } from "lucide-react";
 import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { useProjectMembers } from "@/entities/member";
 import { notificationNs } from "@/entities/notification";
-import { projectColor, useProjects } from "@/entities/project";
-import {
-  countTasks,
-  type TaskFilter,
-  useStatusLabel,
-  useTaskClassifier,
-  useTaskStatuses,
-  useTasks,
-} from "@/entities/task";
-import { useAppTranslation } from "@/shared/i18n";
+import { useProjectLook, useProjects } from "@/entities/project";
+import { useStatusLabel, useTaskClassifier, useTaskStatuses, useTasks } from "@/entities/task";
+import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { usePersonalSetting } from "@/shared/lib";
-import { navigate } from "@/shared/routing";
 import { ActivityFeed } from "@/widgets/activity-feed";
 import { FlowMetricsCard } from "@/widgets/flow-metrics";
+import { GettingStartedPanel } from "@/widgets/getting-started";
 import { overviewNs } from "../i18n";
-import { AboutCard, DueSoonCard, MemberLoadCard, MilestonesCard, useDueLabel } from "./overview-cards";
-import { createdThisWeek, memberLoad, milestoneProgress } from "../model/overview-figures";
+import { AboutCard, DueSoonCard, MemberLoadCard, MilestonesCard } from "./overview-cards";
+import { memberLoad, milestoneProgress } from "../model/overview-figures";
 import {
   type AsideSection,
   type MainSection,
@@ -48,14 +41,15 @@ const localToday = () => {
 };
 
 /**
- * A project at a glance: progress, open and overdue work and the next milestone; milestones, tasks by status and
- * by member, flow metrics; beside them what the project is, what is due soon and recent updates. Each person can
+ * A project at a glance: its milestones; beside them what the project is, what is due soon and recent updates. Tasks
+ * by status and by member and the flow metrics start hidden. Each person can
  * reorder and hide these cards for themselves ("Edit layout"); the arrangement is the same in every project.
  */
 export function OverviewPage({ projectId }: { projectId: string | null }) {
   const { t } = useAppTranslation(overviewNs);
   const { t: notificationT } = useAppTranslation(notificationNs);
-  const { tasks } = useTasks(projectId);
+  const { t: commonT } = useAppTranslation(commonNs);
+  const { tasks, isPending } = useTasks(projectId);
   const { projects } = useProjects();
   const project = projects.find((candidate) => candidate.id === projectId) ?? null;
   const { members } = useProjectMembers(projectId);
@@ -63,15 +57,14 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
   const classifier = useTaskClassifier(projectId);
   const statusLabel = useStatusLabel();
   const [today] = useState(localToday);
-  const color = projectId ? projectColor(projectId) : "var(--color-fg-muted)";
+  const lookOf = useProjectLook();
+  const color = projectId ? lookOf(projectId).color : "var(--color-fg-muted)";
 
-  const counts = useMemo(() => countTasks(tasks, classifier.matches), [tasks, classifier]);
   const milestones = useMemo(() => milestoneProgress(tasks), [tasks]);
   const load = useMemo(
     () => memberLoad(tasks, classifier.matches.open, classifier.matches.overdue),
     [tasks, classifier],
   );
-  const overdue = useMemo(() => tasks.filter(classifier.matches.overdue), [tasks, classifier]);
   const dueSoon = useMemo(
     () =>
       tasks
@@ -88,13 +81,6 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
       color: status.color,
       value: tasks.filter((task) => task.status === status.id).length,
     }));
-  const next = milestones.find((milestone) => milestone.due >= today && milestone.done < milestone.total);
-  const when = useDueLabel(today);
-  const overdueKeys = overdue.flatMap((task) => (task.task_key ? [task.task_key] : [])).slice(0, 3);
-
-  const openTasks = (filter: TaskFilter) =>
-    navigate({ view: "tasks", projectId, taskId: null }, { search: filter === "all" ? "" : `?filter=${filter}` });
-  const progress = tasks.length ? Math.round((counts.done / tasks.length) * 100) : 0;
   const memberNames = members.map((member) => member.name || member.email);
 
   const [layout, setLayout] = usePersonalSetting("projectflare.overview-layout", parseOverviewLayout);
@@ -112,56 +98,29 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
     setLayout(moveSection(layout, id as AsideSection, { index })),
   );
 
+  // While the tasks load, each card keeps its frame and title with grey lines in place of what would read as
+  // "nothing due"; the content then takes the same place.
+  const loadingPanel = (title: string, lines = 4) => (
+    <Panel title={title}>
+      <SkeletonLines label={commonT("loadingContent")} count={lines} />
+    </Panel>
+  );
+
   const cards: Record<OverviewSection, { label: string; content: ReactNode }> = {
-    stats: {
-      label: t("summary"),
-      content: (
-        <CardGrid size="stats">
-          <StatCard
-            label={t("progress")}
-            value={`${progress}%`}
-            meter={progress}
-            caption={t("progressCaption", { done: counts.done, total: tasks.length })}
-            onClick={() => openTasks("all")}
-          />
-          <StatCard
-            label={t("open")}
-            value={counts.open}
-            caption={t("openCaption", { count: createdThisWeek(tasks) })}
-            onClick={() => openTasks("open")}
-          />
-          <StatCard
-            label={t("overdue")}
-            value={counts.overdue}
-            tone={counts.overdue ? "danger" : "default"}
-            caption={
-              overdueKeys.length
-                ? overdueKeys.join(" · ")
-                : counts.overdue
-                  ? t("dueSoonCaption", { count: counts.dueSoon })
-                  : t("noOverdue")
-            }
-            onClick={() => openTasks("overdue")}
-          />
-          <StatCard
-            label={t("nextMilestone")}
-            value={next?.name ?? "—"}
-            caption={next ? when(next.due) : t("noMilestone")}
-          />
-        </CardGrid>
-      ),
-    },
     milestones: {
       label: t("milestones"),
       // Without milestones the card shows only while editing, so it can still be arranged.
-      content:
-        milestones.length || editing ? (
-          <MilestonesCard projectId={projectId} milestones={milestones} color={color} today={today} />
-        ) : null,
+      content: isPending ? (
+        loadingPanel(t("milestones"), 2)
+      ) : milestones.length || editing ? (
+        <MilestonesCard projectId={projectId} milestones={milestones} color={color} today={today} />
+      ) : null,
     },
     byStatus: {
       label: t("byStatus"),
-      content: (
+      content: isPending ? (
+        loadingPanel(t("byStatus"))
+      ) : (
         <Panel title={t("byStatus")}>
           <BarList items={byStatus} label={t("byStatus")} />
         </Panel>
@@ -169,7 +128,7 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
     },
     byMember: {
       label: t("byMember"),
-      content: <MemberLoadCard load={load} />,
+      content: isPending ? loadingPanel(t("byMember")) : <MemberLoadCard load={load} />,
     },
     flow: { label: t("flowMetrics"), content: <FlowMetricsCard projectId={projectId} /> },
     about: {
@@ -178,7 +137,7 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
     },
     dueSoon: {
       label: t("dueSoon"),
-      content: <DueSoonCard projectId={projectId} tasks={dueSoon} />,
+      content: isPending ? loadingPanel(t("dueSoon"), 5) : <DueSoonCard projectId={projectId} tasks={dueSoon} />,
     },
     activity: {
       label: notificationT("activity"),
@@ -251,6 +210,8 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
           </Button>
         </ArrangeBar>
       )}
+      {/* The organization's first steps, for its admins, until done or hidden. */}
+      {!editing && <GettingStartedPanel />}
       {editing ? layout.main.map((id) => frame(id, layout.main, mainDrag)) : mainCards()}
       {!editing && (
         <Inline justify="end">

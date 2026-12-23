@@ -39,6 +39,7 @@ describe.each(testDialects)("tasks across projects on %s", (dialect) => {
       ('tsk_a4', 'prj_a', 'No date', 'todo', 'usr_t_dev', NULL),
       ('tsk_a5', 'prj_a', 'Owner''s', 'todo', '${owner.id}', '2026-12-21'),
       ('tsk_b1', 'prj_b', 'In Beta', 'todo', 'usr_t_dev', '2026-12-10');
+    UPDATE tasks SET description = 'A long description' WHERE id = 'tsk_a2';
   `);
   });
 
@@ -49,6 +50,8 @@ describe.each(testDialects)("tasks across projects on %s", (dialect) => {
     expect(ids(mine.body)).toEqual(["tsk_a2", "tsk_a1", "tsk_a4"]);
     expect(mine.body.truncated).toBe(false);
     expect(mine.body.tasks[0]).toMatchObject({ projectId: "prj_a", statusName: "Todo", assigneeName: "Dev" });
+    // Descriptions stay in the project's own list.
+    expect(mine.body.tasks.every((task: { description: unknown }) => task.description === null)).toBe(true);
     expect(ids((await api("dev@example.com", "/api/workspaces/ws_demo/tasks?status=all")).body)).toContain("tsk_a3");
   });
 
@@ -61,5 +64,21 @@ describe.each(testDialects)("tasks across projects on %s", (dialect) => {
     expect(ids(dev.body)).toEqual(["tsk_b1", "tsk_a2"]);
     expect(dev.body.truncated).toBe(true);
     expect((await api("stranger@example.com", "/api/workspaces/ws_demo/tasks")).status).toBe(404);
+  });
+
+  it("counts open and overdue tasks by project, without sending the tasks", async () => {
+    const ours = (body: Array<{ projectId: string }>) =>
+      body.filter((row) => row.projectId === "prj_a" || row.projectId === "prj_b");
+    const owner = await api("owner@example.com", "/api/workspaces/ws_demo/task-figures?today=2026-12-21");
+    expect(owner.status).toBe(200);
+    // Alpha: four open (the done one aside), one due before the 21st; Beta: one, overdue.
+    expect(ours(owner.body).sort((a, b) => a.projectId.localeCompare(b.projectId))).toEqual([
+      { projectId: "prj_a", open: 4, overdue: 1 },
+      { projectId: "prj_b", open: 1, overdue: 1 },
+    ]);
+    // Only the projects one can open.
+    const dev = await api("dev@example.com", "/api/workspaces/ws_demo/task-figures?today=2026-12-25");
+    expect(ours(dev.body)).toEqual([{ projectId: "prj_a", open: 4, overdue: 2 }]);
+    expect((await api("stranger@example.com", "/api/workspaces/ws_demo/task-figures")).status).toBe(404);
   });
 });

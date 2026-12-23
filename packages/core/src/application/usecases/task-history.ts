@@ -1,6 +1,8 @@
 import { type AutomationRule, validateAutomationRule } from "../../domain/automation";
 import { ApplicationError } from "../../domain/errors";
 import { projectFlowMetrics } from "../../domain/task-metrics";
+import { mergeTaskTimeline, type TaskTimelineItem } from "../../domain/task-timeline";
+import type { TaskCollaborationRepository } from "../../ports/task-collaboration";
 import type { AutomationRuleRepository, TaskHistoryRepository } from "../../ports/task-history";
 
 const maxMetricsDays = 365;
@@ -62,4 +64,23 @@ export async function deleteAutomationRuleUseCase(
   if (!(await rules.deleteRule(input.projectId, input.ruleId))) {
     throw new ApplicationError("automation_rule_not_found", 404);
   }
+}
+
+/**
+ * A task's comments and recorded changes in one list, newest first: the newest `limit` (at most 200) of both.
+ * `history` is null where changes are not recorded (no database).
+ */
+export async function taskTimelineUseCase(
+  input: { taskId: string; limit?: number },
+  ports: {
+    comments: Pick<TaskCollaborationRepository, "listComments">;
+    history: Pick<TaskHistoryRepository, "listTaskEvents"> | null;
+  },
+): Promise<TaskTimelineItem[]> {
+  const limit = Math.min(Math.max(Number(input.limit) || 30, 1), 200);
+  const [comments, events] = await Promise.all([
+    ports.comments.listComments(input.taskId, { limit, before: null }),
+    ports.history ? ports.history.listTaskEvents(input.taskId, { limit, before: null }) : [],
+  ]);
+  return mergeTaskTimeline(comments, events, limit);
 }

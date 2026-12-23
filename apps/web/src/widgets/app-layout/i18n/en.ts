@@ -39,6 +39,7 @@ export const layoutEn = {
     wiki: "Wiki",
     integrations: "Integrations",
     plugins: "Plugins",
+    projectSettings: "Settings",
     members: "Members",
     settings: "Organization",
   },

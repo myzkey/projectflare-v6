@@ -34,7 +34,8 @@ describe("personal order", () => {
 describe("overview layout", () => {
   it("keeps every card once, adding cards a saved layout does not know", () => {
     const layout = parseOverviewLayout({ main: ["flow", "flow", "nope", "stats"], aside: ["activity"], hidden: ["x"] });
-    expect(layout.main).toEqual(["flow", "stats", "milestones", "byStatus", "byMember"]);
+    // "stats" was removed: an old saved layout is read without it.
+    expect(layout.main).toEqual(["flow", "milestones", "byStatus", "byMember"]);
     expect(layout.aside).toEqual(["activity", "about", "dueSoon"]);
     expect(layout.hidden).toEqual([]);
     expect(parseOverviewLayout("broken")).toEqual(defaultOverviewLayout);
@@ -42,14 +43,17 @@ describe("overview layout", () => {
 
   it("moves cards within their column and hides them", () => {
     const moved = moveSection(defaultOverviewLayout, "flow", { delta: -1 });
-    expect(moved.main).toEqual(["stats", "milestones", "byStatus", "flow", "byMember"]);
+    expect(moved.main).toEqual(["milestones", "byStatus", "flow", "byMember"]);
     expect(moveSection(defaultOverviewLayout, "activity", { index: 0 }).aside).toEqual([
       "activity",
       "about",
       "dueSoon",
     ]);
+    // The breakdowns and flow metrics start hidden; the rest is shown.
+    expect(defaultOverviewLayout.hidden).toEqual(["byStatus", "byMember", "flow"]);
     const hidden = toggleSection(defaultOverviewLayout, "about");
-    expect(hidden.hidden).toEqual(["about"]);
-    expect(toggleSection(hidden, "about").hidden).toEqual([]);
+    expect(hidden.hidden).toEqual(["byStatus", "byMember", "flow", "about"]);
+    expect(toggleSection(hidden, "about").hidden).toEqual(["byStatus", "byMember", "flow"]);
+    expect(toggleSection(defaultOverviewLayout, "flow").hidden).toEqual(["byStatus", "byMember"]);
   });
 });

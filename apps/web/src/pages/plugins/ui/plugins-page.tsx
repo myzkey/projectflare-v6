@@ -29,7 +29,7 @@ import { formatDate } from "@/shared/lib";
 import { pluginsNs } from "../i18n";
 
 /** The plugin catalog of the workspace, with install, enable and a test call of a plugin's route. */
-export function PluginsPage({ projectId }: { projectId: string | null }) {
+export function PluginsPage({ projectId }: { projectId: string }) {
   const { t, locale } = useAppTranslation(pluginsNs);
   const { workspace } = useSession();
   const workspaceId = workspace?.id ?? null;

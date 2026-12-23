@@ -5,6 +5,7 @@ export const inboxPageEn = {
   list: "Notifications",
   show: "Show",
   all: "All",
+  tabs: { notifications: "Notifications", announcements: "Announcements" },
   unread: "Unread",
   unreadCount: "{{count}} unread",
   help: "Tasks assigned to you, comments on your tasks and @mentions arrive here. To mention someone in a comment, write “@” and their name (or their email before the @).",

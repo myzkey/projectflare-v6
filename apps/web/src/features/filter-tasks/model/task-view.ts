@@ -52,6 +52,30 @@ export function matchesAssignee(task: Task, assignee: string, meId: string | nul
   return task.assignee_user_id === assignee;
 }
 
+/** Whether a task is in a milestone: "all", "none" (in none) or a milestone's id. */
+export function matchesMilestone(task: Task, milestone: string) {
+  if (milestone === "all") return true;
+  if (milestone === "none") return !task.milestone_id;
+  return task.milestone_id === milestone;
+}
+
+/** The milestones the tasks are in, by due date, for the milestone filter. */
+export function taskMilestones(tasks: Task[]): Array<{ id: string; name: string }> {
+  const milestones = new Map<string, { id: string; name: string; due: string }>();
+  for (const task of tasks) {
+    if (task.milestone_id && !milestones.has(task.milestone_id)) {
+      milestones.set(task.milestone_id, {
+        id: task.milestone_id,
+        name: task.milestone_name || task.milestone_id,
+        due: task.milestone_due_on ?? "",
+      });
+    }
+  }
+  return [...milestones.values()]
+    .sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name))
+    .map(({ id, name }) => ({ id, name }));
+}
+
 /** The people tasks are assigned to, by name, for the assignee filter. */
 export function taskAssignees(tasks: Task[]): Array<{ id: string; name: string }> {
   const people = new Map<string, string>();

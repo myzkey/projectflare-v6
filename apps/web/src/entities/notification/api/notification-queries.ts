@@ -18,5 +18,6 @@ export function useNotifications(projectId: string | null) {
     notifications: query.data?.pages.flatMap((page) => page.items) ?? [],
     hasMore: query.hasNextPage,
     loadMore: () => void query.fetchNextPage(),
+    isPending: query.isPending,
   };
 }

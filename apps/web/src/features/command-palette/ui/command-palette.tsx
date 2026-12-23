@@ -1,13 +1,13 @@
 import { type CommandItem, CommandPalette as Palette, Swatch } from "@projectflare/ui";
 import { Building2, GanttChartSquare, Inbox, ListTodo, Plus, UserRound } from "lucide-react";
 import { useMemo } from "react";
-import { projectColor, useCurrentProject, useProjects, useSession } from "@/entities/project";
+import { type ProjectLook, projectLook, useCurrentProject, useProjects, useSession } from "@/entities/project";
 import { useWorkspaceTasks } from "@/entities/task";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { navigate } from "@/shared/routing";
 import { commandPaletteNs } from "../i18n";
 
-const swatch = (color: string) => <Swatch color={color} />;
+const swatch = (look: ProjectLook) => <Swatch color={look.color} icon={look.icon} />;
 
 /** ⌘K: jump to a page, a project or any task one can see. Tasks load only while it is open. */
 export function CommandPalette(props: { open: boolean; onClose(): void }) {
@@ -25,6 +25,7 @@ export function CommandPalette(props: { open: boolean; onClose(): void }) {
   const items = useMemo<CommandItem[]>(() => {
     const projectId = current?.id ?? null;
     const names = new Map(projects.map((project) => [project.id, project.name]));
+    const looks = new Map(projects.map((project) => [project.id, projectLook(project)]));
     const page = (id: string, label: string, leading: CommandItem["leading"], go: () => void): CommandItem => ({
       id,
       group: t("pages"),
@@ -45,7 +46,7 @@ export function CommandPalette(props: { open: boolean; onClose(): void }) {
         id: project.id,
         group: t("projects"),
         label: project.name,
-        leading: swatch(projectColor(project.id)),
+        leading: swatch(projectLook(project)),
         keywords: project.slug,
         onSelect: () => navigate({ view: "overview", projectId: project.id, taskId: null }),
       })),
@@ -53,7 +54,7 @@ export function CommandPalette(props: { open: boolean; onClose(): void }) {
         id: task.id,
         group: t("tasks"),
         label: task.title,
-        leading: swatch(projectColor(task.project_id)),
+        leading: swatch(looks.get(task.project_id) ?? projectLook({ id: task.project_id })),
         hint: task.task_key ?? names.get(task.project_id),
         keywords: `${names.get(task.project_id) ?? ""} ${task.assignee_name ?? ""}`,
         onSelect: () => navigate({ view: "task", projectId: task.project_id, taskId: task.id }),

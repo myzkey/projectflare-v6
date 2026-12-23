@@ -7,12 +7,13 @@ import {
   Panel,
   ShowOn,
   TextButton,
+  ListSkeleton,
 } from "@projectflare/ui";
 import { Bell } from "lucide-react";
 import { InboxNotificationItem, useInbox, useMarkNotificationRead } from "@/entities/inbox";
 import { useSession } from "@/entities/project";
 import type { InboxNotification } from "@/shared/api";
-import { useAppTranslation } from "@/shared/i18n";
+import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { navigate } from "@/shared/routing";
 import { mentionsPanelNs } from "../i18n";
 
@@ -23,6 +24,7 @@ import { mentionsPanelNs } from "../i18n";
  */
 export function MentionsPanel({ limit = 5 }: { limit?: number }) {
   const { t } = useAppTranslation(mentionsPanelNs);
+  const { t: commonT } = useAppTranslation(commonNs);
   const { workspace } = useSession();
   const workspaceId = workspace?.id ?? null;
   const { notifications, unreadCount, isPending } = useInbox(workspaceId, { unreadOnly: true, pageSize: limit });
@@ -61,7 +63,13 @@ export function MentionsPanel({ limit = 5 }: { limit?: number }) {
               ))}
             </NotificationList>
           ) : (
-            !isPending && <EmptyState>{t("empty")}</EmptyState>
+            <>
+              {isPending ? (
+                <ListSkeleton label={commonT("loadingContent")} rows={2} rowHeight="xl" framed={false} />
+              ) : (
+                <EmptyState>{t("empty")}</EmptyState>
+              )}
+            </>
           )}
           <TextButton onClick={openInbox}>{t("viewAll")}</TextButton>
         </Panel>

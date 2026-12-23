@@ -6,18 +6,21 @@ import {
   BottomNavItem,
   Brand,
   Button,
-  PageTransition,
   NavItem,
   NavMenu,
-  PageHeader,
+  NotificationButton,
+  PageTransition,
   ProjectHeader,
   SearchButton,
+  Skeleton,
+  Text,
   UserCard,
 } from "@projectflare/ui";
 import { Bell, GanttChartSquare, Inbox, List, ListTodo, Plus, Search } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { projectColor, projectNs, useCurrentProject, usePermissions, useSession } from "@/entities/project";
+import { projectLook, projectNs, useCurrentProject, usePermissions, useSession } from "@/entities/project";
 import { useUnreadNotificationCount } from "@/entities/inbox";
+import { useAnnouncements } from "@/features/announcements";
 import { useWorkspaceTasks } from "@/entities/task";
 import { CommandPalette } from "@/features/command-palette";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
@@ -32,6 +35,7 @@ import { SidebarProjects } from "./sidebar-projects";
 
 /** Task pages that belong under "Tasks" in the navigation. */
 const taskViews = new Set<string>(["task", "newTask", "editTask"]);
+const projectSettingsViews = new Set<string>(["members", "integrations", "plugins"]);
 
 /** The primary button at the end of the page header. Each page picks its own; most have none. */
 export type HeaderAction = "newTask";
@@ -85,15 +89,17 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
   const permissions = usePermissions(projectId);
   // Open tasks across the projects: counts in the sidebar, and whether a project is behind.
   const workspaceId = workspace?.id ?? null;
-  const figures = useProjectFigures();
+  const { figures, isPending: figuresPending } = useProjectFigures();
   const { tasks: myOpenTasks } = useWorkspaceTasks(workspaceId, { assignee: "me", status: "open" });
-  const unread = useUnreadNotificationCount(workspaceId);
-  // Integrations hold secrets and settings: project admins only. The rest of the project is open to its members.
+  // The bell counts both tabs of the inbox: notifications and announcements.
+  const unread = useUnreadNotificationCount(workspaceId) + useAnnouncements(workspaceId).unreadCount;
   // The organization settings are not about the project: they sit at the bottom, next to the signed-in person.
-  const projectViews = navigationViews.filter(
-    (view) => view !== "settings" && (view !== "integrations" || permissions.canManage),
-  );
-  const isActive = (view: NavigationView) => route.view === view || (taskViews.has(route.view) && view === "tasks");
+  const projectViews = navigationViews.filter((view) => view !== "settings");
+  const isActive = (view: NavigationView) =>
+    route.view === view ||
+    (taskViews.has(route.view) && view === "tasks") ||
+    // Integrations and plugins are tabs of the project's settings.
+    (projectSettingsViews.has(route.view) && view === "projectSettings");
   // Pages outside a project (organization, personal settings, a new project, the pages across projects): no
   // project is current, and its header and tabs are not shown.
   const organizationPage = route.view === "settings" || route.view === "member";
@@ -108,6 +114,7 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
   const go = (view: NavigationView) => navigate({ view, projectId, taskId: null });
   const goTo = (view: "myTasks" | "roadmap" | "inbox" | "projects" | "account" | "settings" | "newProject") =>
     navigate({ view, projectId, taskId: null });
+  // Unknown until the figures load: a grey pill in its place, never "on track" before anything is counted.
   const behind = project ? (figures.get(project.id)?.overdue ?? 0) > 0 : false;
 
   const newTaskButton = headerAction === "newTask" && permissions.canEdit && (
@@ -121,6 +128,18 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
     >
       {t("newTask")}
     </Button>
+  );
+
+  // Every page's header ends with the bell (not on phones, whose tab bar has it).
+  const bell = (
+    <NotificationButton
+      icon={<Bell />}
+      label={t("nav.inbox")}
+      count={unread}
+      countLabel={t("unreadCount", { count: unread })}
+      active={route.view === "inbox"}
+      onClick={() => goTo("inbox")}
+    />
   );
 
   // The title of a page outside the projects; the organization's pages are titled with its name.
@@ -171,7 +190,14 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
             />
           </>
         }
-        brand={<Brand name="ProjectFlare" tagline={workspace?.name ?? t("noWorkspace")} />}
+        brand={
+          <Brand
+            name="ProjectFlare"
+            tagline={workspace?.name ?? t("noWorkspace")}
+            label={t("nav.myTasks")}
+            onClick={() => goTo("myTasks")}
+          />
+        }
         switcher={
           <SearchButton label={t("search")} shortcut={isMac ? "⌘K" : "Ctrl K"} onClick={() => setPaletteOpen(true)} />
         }
@@ -229,15 +255,50 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
           </>
         }
         header={
-          !pageOutsideProject && (
+          pageOutsideProject ? (
+            // Pages outside the projects have the same bar, with only their title; on phones it starts with the
+            // account's avatar, as the projects' starts with a way back.
+            <ProjectHeader
+              title={pageTitle}
+              leading={organizationPage && workspace ? <Avatar name={workspace.name} /> : undefined}
+              start={
+                <AvatarButton
+                  name={me?.name || me?.email || "?"}
+                  label={t("accountMenu")}
+                  expanded={sheet === "account"}
+                  onClick={() => setSheet("account")}
+                />
+              }
+              badge={
+                route.view === "myTasks" ? (
+                  <Text size="sm" tone="subtle">
+                    {formatLongDate(today(), locale)}
+                  </Text>
+                ) : undefined
+              }
+              actions={bell}
+            />
+          ) : (
             <ProjectHeader
               title={project?.name ?? t("noProject")}
-              color={project ? projectColor(project.id) : undefined}
+              color={project ? projectLook(project).color : undefined}
+              icon={project ? projectLook(project).icon : undefined}
               badge={
                 project &&
-                (behind ? <Badge tone="danger">{t("behind")}</Badge> : <Badge tone="success">{t("onTrack")}</Badge>)
+                (figuresPending ? (
+                  <Skeleton shape="pill" width="sm" />
+                ) : behind ? (
+                  <Badge tone="danger">{t("behind")}</Badge>
+                ) : (
+                  <Badge tone="success">{t("onTrack")}</Badge>
+                ))
               }
-              actions={newTaskButton}
+              actions={
+                <>
+                  {bell}
+                  {newTaskButton}
+                </>
+              }
               back={{ label: t("backToProjects"), onClick: () => goTo("projects") }}
               switcher={{ label: t("switchProject"), onClick: () => setSheet("projects") }}
               tabsLabel="Primary"
@@ -255,22 +316,6 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
           )
         }
       >
-        {pageOutsideProject && (
-          <PageHeader
-            title={pageTitle}
-            eyebrow={route.view === "myTasks" ? formatLongDate(today(), locale) : undefined}
-            leading={organizationPage && workspace ? <Avatar name={workspace.name} /> : undefined}
-            start={
-              <AvatarButton
-                name={me?.name || me?.email || "?"}
-                label={t("accountMenu")}
-                expanded={sheet === "account"}
-                onClick={() => setSheet("account")}
-              />
-            }
-          />
-        )}
-
         {/* Messages about the whole app float at the bottom, over the page, which does not move. */}
         <AppNotices />
 

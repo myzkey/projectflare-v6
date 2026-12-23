@@ -1,4 +1,4 @@
-import { EmptyState, Feed, FeedGroup, FeedItem, TextButton } from "@projectflare/ui";
+import { EmptyState, Feed, FeedGroup, FeedItem, ListSkeleton, TextButton } from "@projectflare/ui";
 import { Bell, GitPullRequest, MessageSquare, Plus, RadioTower } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { notificationNs, useLocalizeNotification, useNotifications } from "@/entities/notification";
@@ -22,8 +22,9 @@ function appearance(notification: Notification): Appearance {
 export function ActivityFeed({ projectId }: { projectId: string | null }) {
   const { t, locale } = useAppTranslation(notificationNs);
   const { t: commonT } = useAppTranslation(commonNs);
-  const { notifications, hasMore, loadMore } = useNotifications(projectId);
+  const { notifications, hasMore, loadMore, isPending } = useNotifications(projectId);
   const localize = useLocalizeNotification();
+  if (isPending) return <ListSkeleton label={commonT("loadingContent")} rows={3} rowHeight="lg" framed={false} />;
   if (!notifications.length) return <EmptyState>{t("empty")}</EmptyState>;
 
   return (

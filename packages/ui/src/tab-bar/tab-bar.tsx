@@ -10,7 +10,16 @@ export function TabBar({ children, trailing }: { children: ReactNode; trailing?:
   );
 }
 
-export function TabItem(props: { children: ReactNode; active: boolean; onClick(): void }) {
+export function TabItem(props: {
+  children: ReactNode;
+  active: boolean;
+  onClick(): void;
+  /** A small count after the label, e.g. unread items; nothing for 0. */
+  count?: number;
+  /** What the count is, read out after the label ("3 unread"). */
+  countLabel?: string;
+}) {
+  const counted = Boolean(props.count && props.count > 0);
   return (
     <button
       type="button"
@@ -22,6 +31,17 @@ export function TabItem(props: { children: ReactNode; active: boolean; onClick()
       onClick={props.onClick}
     >
       {props.children}
+      {counted && (
+        <>
+          <span
+            aria-hidden
+            className="ms-1.5 inline-grid h-4 min-w-4 place-items-center rounded-full bg-focus px-1 align-[1px] text-[10px] leading-none font-semibold text-white tabular-nums"
+          >
+            {(props.count ?? 0) > 99 ? "99+" : props.count}
+          </span>
+          {props.countLabel && <span className="sr-only"> ({props.countLabel})</span>}
+        </>
+      )}
     </button>
   );
 }

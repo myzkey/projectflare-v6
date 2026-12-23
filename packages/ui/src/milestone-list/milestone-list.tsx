@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "../lib/cn";
 
 /** Milestones with how far each has come, e.g. on a project's overview. */
 export function MilestoneList({ children, label }: { children: ReactNode; label?: string }) {
@@ -18,10 +19,15 @@ export function MilestoneItem(props: {
   progress: number;
   /** Any CSS color. */
   color: string;
+  /** Makes the whole row a button, e.g. to the milestone's tasks; `label` says where it goes. */
+  onClick?(): void;
+  label?: string;
 }) {
   const progress = Math.max(0, Math.min(100, Math.round(props.progress)));
-  return (
-    <li className="grid grid-cols-[18px_minmax(0,1fr)_minmax(64px,120px)_44px] items-center gap-2.5 max-md:grid-cols-[14px_minmax(0,1fr)_64px_36px] border-t border-line-soft py-2.5 first:border-t-0">
+  const row =
+    "grid grid-cols-[18px_minmax(0,1fr)_minmax(64px,120px)_44px] items-center gap-2.5 max-md:grid-cols-[14px_minmax(0,1fr)_64px_36px] py-2.5";
+  const content = (
+    <>
       <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" className="shrink-0" style={{ color: props.color }}>
         <path
           d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"
@@ -41,6 +47,26 @@ export function MilestoneItem(props: {
         <span className="block h-full rounded-full" style={{ width: `${progress}%`, background: props.color }} />
       </span>
       <span className="text-end text-sm text-fg-muted tabular-nums">{progress}%</span>
+    </>
+  );
+  return (
+    <li className="border-t border-line-soft first:border-t-0">
+      {props.onClick ? (
+        <button
+          type="button"
+          title={props.label}
+          aria-label={props.label ? `${props.name}: ${props.label}` : undefined}
+          onClick={props.onClick}
+          className={cn(
+            row,
+            "-mx-2 w-[calc(100%+1rem)] cursor-pointer rounded-md px-2 text-start transition hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus/40 focus-visible:outline-none",
+          )}
+        >
+          {content}
+        </button>
+      ) : (
+        <div className={row}>{content}</div>
+      )}
     </li>
   );
 }

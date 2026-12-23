@@ -29,7 +29,7 @@ export function InvitePage({ token, email }: { token: string; email: string | nu
   const invitation = preview.data;
   if (!invitation) {
     return (
-      <FocusScreen brand={brand} title={t("invalid")}>
+      <FocusScreen brand={brand} title={t("invalid")} mascot={true}>
         <Text tone="muted">{t("invalidHelp")}</Text>
       </FocusScreen>
     );

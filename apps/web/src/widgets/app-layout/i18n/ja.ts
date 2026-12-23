@@ -36,6 +36,7 @@ export const layoutJa = {
     wiki: "Wiki",
     integrations: "連携",
     plugins: "プラグイン",
+    projectSettings: "設定",
     members: "メンバー",
     settings: "組織設定",
   },

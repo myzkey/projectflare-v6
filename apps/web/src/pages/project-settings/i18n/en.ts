@@ -2,11 +2,6 @@ import type { TranslationOf } from "@/shared/i18n";
 import type { projectMembersJa } from "./ja";
 
 export const projectMembersEn = {
-  tabs: {
-    members: "Members",
-    add: "Add members",
-    roles: "Roles",
-  },
   title: "Project members",
   help: "The organization's owners and admins are admins of every project.",
   workspaceAdmin: "Organization {{role}}",

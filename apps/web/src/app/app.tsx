@@ -1,10 +1,12 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { enableHistorySync, NuqsAdapter } from "nuqs/adapters/react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { I18nextProvider } from "react-i18next";
 import { createQueryClient } from "@/shared/api";
-import { createI18n, registeredNamespaces } from "@/shared/i18n";
+import { notify } from "@/shared/lib";
+import { commonNs, createI18n, registeredNamespaces, useAppTranslation } from "@/shared/i18n";
 import { AppRouter } from "./router";
+import { ImageViewerLabels } from "@projectflare/ui";
 
 // Lets nuqs notice the path changes made by navigate().
 enableHistorySync();
@@ -21,9 +23,28 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <I18nextProvider i18n={i18n}>
         <NuqsAdapter>
-          <AppRouter />
+          <ImageViewer>
+            <AppRouter />
+          </ImageViewer>
         </NuqsAdapter>
       </I18nextProvider>
     </QueryClientProvider>
+  );
+}
+
+/** The image viewer's words (images in comments, descriptions, wiki pages and attachments open larger). */
+function ImageViewer({ children }: { children: ReactNode }) {
+  const { t } = useAppTranslation(commonNs);
+  return (
+    <ImageViewerLabels
+      enlarge={t("enlargeImage")}
+      close={t("dismiss")}
+      openOriginal={t("openOriginal")}
+      download={t("downloadImage")}
+      copy={t("copyImage")}
+      onCopied={(copied) => (copied ? notify.success(t("imageCopied")) : notify.error(t("imageCopyFailed")))}
+    >
+      {children}
+    </ImageViewerLabels>
   );
 }

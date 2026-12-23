@@ -3,6 +3,8 @@ import { isProjectRole } from "../../domain/access";
 import {
   isProjectKey,
   isProjectSlug,
+  isProjectColor,
+  isProjectIcon,
   normalizeProjectKey,
   type Project,
   suggestProjectKey,
@@ -141,6 +143,22 @@ async function readMembers(
   return [...members.values()];
 }
 
+/** An icon to store: one emoji, or null when taken away. */
+function requireIcon(value: string | null): string | null {
+  const icon = value?.trim();
+  if (!icon) return null;
+  if (!isProjectIcon(icon)) throw new ApplicationError("invalid_project_icon", 400);
+  return icon;
+}
+
+/** A colour to store: one of the project colours, or null for the one that follows from its id. */
+function requireColor(value: string | null): string | null {
+  const color = value?.trim();
+  if (!color) return null;
+  if (!isProjectColor(color)) throw new ApplicationError("invalid_project_color", 400);
+  return color;
+}
+
 export async function updateProjectUseCase(
   projectId: string,
   input: {
@@ -148,6 +166,10 @@ export async function updateProjectUseCase(
     slug?: string | null;
     /** A new key renames the keys of the project's tasks (they are computed from it). */
     key?: string | null;
+    /** One emoji; null or "" takes it away. */
+    icon?: string | null;
+    /** One of projectColorNames; null or "" goes back to the colour from its id. */
+    color?: string | null;
     description?: string | null;
     status?: string | null;
     startsOn?: string | null;
@@ -169,10 +191,13 @@ export async function updateProjectUseCase(
       input.key?.trim() && normalizeProjectKey(input.key) !== existing.key
         ? await requireFreeKey(existing.workspace_id, input.key, ports, projectId)
         : (existing.key ?? (await freeKeyFor(existing.workspace_id, existing.slug, ports))),
-    description: input.description ?? existing.description,
+    icon: input.icon === undefined ? (existing.icon ?? null) : requireIcon(input.icon),
+    color: input.color === undefined ? (existing.color ?? null) : requireColor(input.color),
+    description: input.description === undefined ? existing.description : input.description?.trim() || null,
     status: input.status || existing.status,
-    starts_on: input.startsOn ?? existing.starts_on,
-    due_on: input.dueOn ?? existing.due_on,
+    // Left out: kept. Given as null or "": cleared.
+    starts_on: input.startsOn === undefined ? existing.starts_on : input.startsOn || null,
+    due_on: input.dueOn === undefined ? existing.due_on : input.dueOn || null,
     github_repository_url: input.githubRepositoryUrl ?? existing.github_repository_url,
   });
 

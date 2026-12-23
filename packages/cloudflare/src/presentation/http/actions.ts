@@ -11,6 +11,7 @@ import { dispatchPluginHookUseCase } from "@projectflare/core/application/usecas
 import { getProjectUseCase, listProjectsUseCase } from "@projectflare/core/application/usecases/manage-projects";
 import {
   createTaskCommentUseCase,
+  updateTaskCommentUseCase,
   createTaskDependencyUseCase,
   listProjectDependenciesUseCase,
   listTaskCommentsUseCase,
@@ -20,6 +21,7 @@ import {
   createTaskWithHistoryUseCase,
   listProjectTasksUseCase,
   listWorkspaceTasksUseCase,
+  projectTaskFiguresUseCase,
   updateTaskWithHistoryUseCase,
 } from "@projectflare/core/application/usecases/manage-tasks";
 import {
@@ -33,13 +35,19 @@ import {
 } from "@projectflare/core/application/usecases/manage-wiki";
 import type { Task } from "@projectflare/core/domain/task";
 import type { ChangeContext } from "@projectflare/core/domain/task-history";
+import { mergeTaskTimeline } from "@projectflare/core/domain/task-timeline";
+import { taskTimelineUseCase } from "@projectflare/core/application/usecases/task-history";
+import { createD1TaskHistoryRepository } from "../../infrastructure/database/repositories/task-history-repository";
 import type { WikiPage } from "@projectflare/core/domain/wiki";
 import { createInboxUseCasePorts } from "../../infrastructure/database/repositories/inbox-repository";
 import { createD1MemberRepository } from "../../infrastructure/database/repositories/member-repository";
 import { createNotificationUseCasePorts } from "../../infrastructure/database/repositories/notification-repository";
 import { createPluginRepository } from "../../infrastructure/database/repositories/plugin-repository";
 import { createProjectUseCasePorts } from "../../infrastructure/database/repositories/project-repository";
-import { createTaskCollaborationUseCasePorts } from "../../infrastructure/database/repositories/task-collaboration-repository";
+import {
+  createD1TaskCollaborationRepository,
+  createTaskCollaborationUseCasePorts,
+} from "../../infrastructure/database/repositories/task-collaboration-repository";
 import {
   resolveTaskCategoryId,
   resolveTaskMilestoneId,
@@ -101,10 +109,32 @@ export async function listWorkspaceTasks(request: Request, env: Env, access: Req
     },
     createTaskUseCasePorts(env),
   );
-  if (hasDatabase(env)) return result;
+  // The lists across projects (my tasks, the roadmap, ⌘K) show no descriptions, which can be long: left out.
+  if (hasDatabase(env)) return { ...result, tasks: result.tasks.map((task) => ({ ...task, description: null })) };
   // Demo mode (no database): the sample tasks, as for a project.
   const ids = new Set(projects.map((project) => project.id));
   return { tasks: demoTasks().filter((task) => ids.has(task.project_id)), truncated: false };
+}
+
+/** Open and overdue tasks of each project the person can open (`?today=YYYY-MM-DD`, their date). */
+export async function projectTaskFigures(request: Request, env: Env, access: RequestAccess, workspaceId: string) {
+  const today = new URL(request.url).searchParams.get("today");
+  const projects = await listProjects(env, access, workspaceId);
+  const projectIds = projects.map((project) => project.id);
+  if (hasDatabase(env)) {
+    return projectTaskFiguresUseCase({ projectIds, today }, createTaskUseCasePorts(env));
+  }
+  // Demo mode (no database): count the sample tasks.
+  const day = today ?? new Date().toISOString().slice(0, 10);
+  const figures = new Map<string, { projectId: string; open: number; overdue: number }>();
+  for (const task of demoTasks()) {
+    if (!projectIds.includes(task.project_id) || task.status_is_done) continue;
+    const figure = figures.get(task.project_id) ?? { projectId: task.project_id, open: 0, overdue: 0 };
+    figure.open++;
+    if (task.due_on && task.due_on.slice(0, 10) < day) figure.overdue++;
+    figures.set(task.project_id, figure);
+  }
+  return [...figures.values()];
 }
 
 export function assignableUserId(env: Env, projectId: string, userId: string | null | undefined) {
@@ -300,6 +330,27 @@ export async function listTaskComments(
   const comments = await listTaskCommentsUseCase({ taskId, limit, before }, createTaskCollaborationUseCasePorts(env));
   if (hasDatabase(env) || before) return comments;
   return demoComments(taskId).slice(0, Math.min(Math.max(limit || 20, 1), 50));
+}
+
+/** A task's comments and changes in one list, newest first (the demo, without a database, has its comments only). */
+export async function listTaskTimeline(env: Env, taskId: string, limit: number) {
+  if (!hasDatabase(env)) {
+    const comments = demoComments(taskId) as unknown as Parameters<typeof mergeTaskTimeline>[0];
+    return mergeTaskTimeline(comments, [], Math.min(Math.max(limit || 30, 1), 200));
+  }
+  return taskTimelineUseCase(
+    { taskId, limit },
+    { comments: createD1TaskCollaborationRepository(env), history: createD1TaskHistoryRepository(env) },
+  );
+}
+
+/** Changes the text of a comment the user wrote. */
+export async function updateTaskComment(env: Env, user: AccessUser, taskId: string, commentId: string, input: unknown) {
+  const body = (input as Partial<TaskComment> | null)?.body;
+  return updateTaskCommentUseCase(
+    { taskId, commentId, userId: user.id, body },
+    createTaskCollaborationUseCasePorts(env),
+  );
 }
 
 export async function createTaskComment(env: Env, user: AccessUser, taskId: string, input: unknown) {

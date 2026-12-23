@@ -1,6 +1,6 @@
 import { ActionList, ActionRow, ProjectRow, Sheet } from "@projectflare/ui";
 import { Building2, GanttChartSquare, Plus, UserRound } from "lucide-react";
-import { projectColor, projectNs, useProjects, useSession } from "@/entities/project";
+import { projectLook, projectNs, useProjects, useSession } from "@/entities/project";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { navigate, useRoute } from "@/shared/routing";
 import { layoutNs } from "../i18n";
@@ -25,7 +25,8 @@ export function ProjectsSheet(props: {
           <ProjectRow
             key={item.id}
             name={item.name}
-            color={projectColor(item.id)}
+            color={projectLook(item).color}
+            icon={projectLook(item).icon}
             meta={t("openCount", { count: props.openCount(item.id) })}
             current={props.currentId === item.id}
             onClick={() => navigate({ view: "overview", projectId: item.id, taskId: null })}

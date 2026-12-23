@@ -91,7 +91,8 @@ export function AppShell({
         {footer && <div className="mt-auto grid min-w-0 shrink-0 gap-px">{footer}</div>}
       </aside>
 
-      <div className="flex min-w-0 flex-col">
+      {/* Clips sideways what reaches past the content area (e.g. the background of a page's bottom bar). */}
+      <div className="flex min-w-0 flex-col md:overflow-x-clip">
         {header && <div className="border-b border-line bg-surface px-1.5 sm:px-4 md:px-6">{header}</div>}
         <main
           className={cn(
@@ -146,8 +147,42 @@ export function BottomNavItem(props: {
   );
 }
 
+/**
+ * The notifications bell at the end of a page's header, with the unread count over it. Not on phones, whose tab bar
+ * has the same bell.
+ */
+export function NotificationButton(props: {
+  icon: ReactNode;
+  label: string;
+  /** Unread notifications; nothing is shown for 0. */
+  count: number;
+  /** What the count is, read out after the label ("3 unread"). */
+  countLabel?: string;
+  active?: boolean;
+  onClick(): void;
+}) {
+  const badged = props.count > 0;
+  const name = badged && props.countLabel ? `${props.label} (${props.countLabel})` : props.label;
+  return (
+    <button
+      type="button"
+      aria-label={name}
+      title={name}
+      aria-current={props.active ? "page" : undefined}
+      onClick={props.onClick}
+      className={cn(
+        "relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-muted transition hover:bg-hover hover:text-fg focus-visible:ring-3 focus-visible:ring-focus/40 focus-visible:outline-none max-md:hidden [&_svg]:size-[18px]",
+        props.active && "bg-hover text-fg",
+      )}
+    >
+      {props.icon}
+      {badged && <CountBadge count={props.count} placement="button" />}
+    </button>
+  );
+}
+
 /** A small red count over an icon. Hidden from screen readers, which read the count with the label. */
-function CountBadge({ count, placement }: { count: number; placement: "tab" | "rail" }) {
+function CountBadge({ count, placement }: { count: number; placement: "tab" | "rail" | "button" }) {
   return (
     <span
       aria-hidden
@@ -155,7 +190,9 @@ function CountBadge({ count, placement }: { count: number; placement: "tab" | "r
         "absolute grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] leading-none font-semibold text-white tabular-nums",
         placement === "tab"
           ? "start-[calc(50%+6px)] top-1.5"
-          : "start-6 top-1 hidden md:max-lg:grid lg:group-data-[sidebar=collapsed]/shell:grid",
+          : placement === "button"
+            ? "-end-1 -top-1"
+            : "start-6 top-1 hidden md:max-lg:grid lg:group-data-[sidebar=collapsed]/shell:grid",
       )}
     >
       {count > 99 ? "99+" : count}
@@ -163,9 +200,23 @@ function CountBadge({ count, placement }: { count: number; placement: "tab" | "r
   );
 }
 
-export function Brand({ name, tagline }: { name: string; tagline?: string }) {
-  return (
-    <div className="flex min-w-0 items-center gap-2.5">
+/**
+ * The app's mark and name, with the organization under it. With `onClick` it is a button that goes home (e.g. to the
+ * person's own tasks), as a logo usually does; `label` names where it goes.
+ */
+export function Brand({
+  name,
+  tagline,
+  onClick,
+  label,
+}: {
+  name: string;
+  tagline?: string;
+  onClick?(): void;
+  label?: string;
+}) {
+  const content = (
+    <>
       {/* An ink tile with a small flame: the one place, with focus and today, where orange shows. */}
       <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-[7px] bg-ink md:max-lg:size-8">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
@@ -179,7 +230,19 @@ export function Brand({ name, tagline }: { name: string; tagline?: string }) {
         <strong className="block truncate text-base leading-tight font-semibold text-fg">{name}</strong>
         {tagline && <small className="block truncate text-xs leading-snug text-fg-subtle">{tagline}</small>}
       </div>
-    </div>
+    </>
+  );
+  if (!onClick) return <div className="flex min-w-0 items-center gap-2.5">{content}</div>;
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label ? `${label}: ${name}${tagline ? ` ${tagline}` : ""}` : undefined}
+      onClick={onClick}
+      className="-m-1 flex min-w-0 cursor-pointer items-center gap-2.5 rounded-md p-1 text-start transition hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus/40 focus-visible:outline-none"
+    >
+      {content}
+    </button>
   );
 }
 
@@ -239,6 +302,8 @@ export function NavItem(props: {
   icon?: ReactNode;
   /** A colour square in place of an icon, e.g. a project's colour. In the rail it becomes a tile with the initial. */
   swatch?: string;
+  /** With `swatch`: an emoji shown in place of the square (and of the initial in the rail), e.g. a project's icon. */
+  swatchIcon?: string | null;
   /** A number at the end, such as open tasks or unread notifications. */
   count?: number;
   /** The count needs attention (unread notifications): in the rail it stays, as a red badge on the icon. */
@@ -282,17 +347,25 @@ export function NavItem(props: {
     >
       {props.swatch ? (
         <>
-          <span
-            aria-hidden
-            className="size-2.5 shrink-0 rounded-[3px] md:max-lg:hidden"
-            style={{ background: props.swatch }}
-          />
+          {props.swatchIcon ? (
+            <span aria-hidden className="w-4 shrink-0 text-center text-[14px] leading-none md:max-lg:hidden">
+              {props.swatchIcon}
+            </span>
+          ) : (
+            <span
+              aria-hidden
+              className="size-2.5 shrink-0 rounded-[3px] md:max-lg:hidden"
+              style={{ background: props.swatch }}
+            />
+          )}
           <span
             aria-hidden
             className="hidden size-[22px] shrink-0 place-items-center rounded-md text-xs font-semibold text-white md:max-lg:grid"
-            style={{ background: props.swatch }}
+            style={{
+              background: props.swatchIcon ? `color-mix(in oklab, ${props.swatch} 18%, white)` : props.swatch,
+            }}
           >
-            {initial}
+            {props.swatchIcon ?? initial}
           </span>
         </>
       ) : (

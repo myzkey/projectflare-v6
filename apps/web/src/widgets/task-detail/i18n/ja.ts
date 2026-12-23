@@ -1,6 +1,8 @@
 export const taskDetailJa = {
   copyLink: "リンクをコピー",
   linkCopied: "リンクをコピーしました",
+  copyKey: "{{key}} をコピー",
+  keyCopied: "{{key}} をコピーしました",
   subtasksDone: "{{total}} 件中 {{done}} 件完了",
   subtaskTitle: "子タスクの件名",
   links: "リンク",
@@ -14,6 +16,8 @@ export const taskDetailJa = {
   addSubtask: "子タスクを追加",
   noSubtasks: "子タスクはありません。",
   history: "変更履歴",
+  activity: "アクティビティ",
+  activityEmpty: "まだコメントや変更はありません。",
   historyEmpty: "まだ変更はありません。",
   showOlder: "さらに表示",
   createdTask: "タスクを作成",

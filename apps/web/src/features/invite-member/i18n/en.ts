@@ -14,5 +14,6 @@ export const inviteMemberEn = {
   link: "Invitation link",
   copy: "Copy",
   copied: "Invitation link copied.",
-  hint: "Invited people join when they sign in with this email address.",
+  hint: "Invited people join when they sign in with this email address. Your Cloudflare Access policy must let this address (or its domain) sign in first.",
+  accessGuide: "How to allow them in Access",
 } as const satisfies TranslationOf<typeof inviteMemberJa>;

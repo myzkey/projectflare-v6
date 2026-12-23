@@ -9,7 +9,12 @@ export {
   useUpdateTasks,
 } from "./api/task-queries";
 export { taskHistoryKey, useTaskHistory } from "./api/task-history-queries";
-export { useWorkspaceTasks, type WorkspaceTaskFilter, workspaceTasksKey } from "./api/workspace-task-queries";
+export {
+  useProjectTaskFigures,
+  useWorkspaceTasks,
+  type WorkspaceTaskFilter,
+  workspaceTasksKey,
+} from "./api/workspace-task-queries";
 export { taskNs } from "./i18n";
 export { useLocalizeStatusName, useStatusLabel } from "./model/status-label";
 export {

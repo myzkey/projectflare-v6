@@ -100,7 +100,7 @@ export function BoardColumn({
     <section
       aria-label={title}
       className={cn(
-        "flex min-w-[248px] flex-1 basis-0 snap-start flex-col gap-2 rounded-[10px] bg-[#efefec] p-2 ring-2 ring-transparent transition",
+        "flex min-w-[248px] flex-1 basis-0 snap-start flex-col gap-2 rounded-[10px] bg-subtle p-2 ring-2 ring-transparent transition",
         "max-md:min-w-0 max-md:basis-full max-md:bg-transparent max-md:p-0 md:max-lg:w-[280px] md:max-lg:min-w-[280px] md:max-lg:flex-none",
         current === false && "max-md:hidden",
         over && "bg-muted ring-line-strong",

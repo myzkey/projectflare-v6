@@ -60,9 +60,3 @@ export function memberLoad(tasks: Task[], isOpen: (task: Task) => boolean, isOve
     .map((entry) => ({ ...entry, share: Math.round((entry.open / open.length) * 100) }))
     .sort((a, b) => Number(a.userId === null) - Number(b.userId === null) || b.open - a.open);
 }
-
-/** Tasks created in the 7 days up to `now`. */
-export function createdThisWeek(tasks: Task[], now = new Date()) {
-  const since = now.getTime() - 7 * dayMs;
-  return tasks.filter((task) => Date.parse(task.created_at ?? "") >= since).length;
-}

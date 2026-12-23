@@ -5,7 +5,14 @@ import { dueSoonDays, type TaskFilter, taskFilters, taskNs } from "@/entities/ta
 import type { Task } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
 import { filterTasksNs } from "../i18n";
-import { type TaskGrouping, taskAssignees, type TaskSort, taskGroupings, taskSorts } from "../model/task-view";
+import {
+  type TaskGrouping,
+  taskAssignees,
+  taskMilestones,
+  type TaskSort,
+  taskGroupings,
+  taskSorts,
+} from "../model/task-view";
 
 type SheetKind = "search" | "filter" | "sort" | "group";
 
@@ -22,6 +29,8 @@ export type CompactTaskViewControlsProps = {
   tasks: Task[];
   assignee: string;
   onAssigneeChange(assignee: string): void;
+  milestone: string;
+  onMilestoneChange(milestone: string): void;
   sort: TaskSort;
   onSortChange(sort: TaskSort): void;
   /** Left out (with its button) where tasks are not grouped, e.g. on the board. */
@@ -40,7 +49,9 @@ export function CompactTaskViewControls(props: CompactTaskViewControlsProps) {
   const { t: taskT } = useAppTranslation(taskNs);
   const [open, setOpen] = useState<SheetKind | null>(null);
   const close = () => setOpen(null);
-  const active = Number(props.filter !== "all") + Number(props.assignee !== "all");
+  const active = Number(props.filter !== "all") + Number(props.assignee !== "all") + Number(props.milestone !== "all");
+  const milestones = taskMilestones(props.tasks);
+  const knownMilestone = ["all", "none", ...milestones.map((milestone) => milestone.id)].includes(props.milestone);
   const people = taskAssignees(props.tasks);
   const known = ["all", "me", "none", ...people.map((person) => person.id)].includes(props.assignee);
   const sortText = t("current", { label: t("sort"), value: t(`sorts.${props.sort}`) });
@@ -88,6 +99,7 @@ export function CompactTaskViewControls(props: CompactTaskViewControlsProps) {
               onClick={() => {
                 props.onFilterChange("all");
                 props.onAssigneeChange("all");
+                props.onMilestoneChange("all");
               }}
             >
               {t("reset")}
@@ -144,6 +156,19 @@ export function CompactTaskViewControls(props: CompactTaskViewControlsProps) {
               ]}
               onChange={props.onAssigneeChange}
             />
+            {(milestones.length > 0 || props.milestone !== "all") && (
+              <ChoiceList
+                label={t("milestone")}
+                value={props.milestone}
+                options={[
+                  { value: "all", label: t("milestoneAll") },
+                  { value: "none", label: t("milestoneNone") },
+                  ...milestones.map((milestone) => ({ value: milestone.id, label: milestone.name })),
+                  ...(knownMilestone ? [] : [{ value: props.milestone, label: props.milestone }]),
+                ]}
+                onChange={props.onMilestoneChange}
+              />
+            )}
           </Stack>
         )}
         {open === "sort" && (

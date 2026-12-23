@@ -11,7 +11,7 @@ export function useWikiPages(projectId: string | null) {
     queryFn: () => api.wikiPages(projectId ?? ""),
     enabled: Boolean(projectId),
   });
-  return query.data ?? noPages;
+  return { pages: query.data ?? noPages, isPending: query.isPending };
 }
 
 export function useWikiRevisions(pageId: string | null) {

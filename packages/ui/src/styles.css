@@ -130,7 +130,43 @@
   /* Content that appears in place: a list opening, a notice. */
   --animate-reveal: reveal 240ms var(--ease-smooth);
   --animate-rise-in: rise-in 300ms var(--ease-smooth);
+  /*
+   * Loading blocks: invisible for the first 300ms, so a fast load goes straight from nothing to the content, then a
+   * fade in and a slow pulse.
+   */
+  --animate-loading-in: fade-in 240ms var(--ease-smooth) 300ms backwards;
+  --animate-skeleton: skeleton 1.6s ease-in-out infinite;
+  /* The mascot (Mascot): floating over its shadow, and a blink every few seconds. */
+  --animate-mascot-float: mascot-float 2.8s ease-in-out infinite alternate;
+  --animate-mascot-shadow: mascot-shadow 2.8s ease-in-out infinite alternate;
+  --animate-mascot-blink: mascot-blink 4.6s ease-in-out infinite;
 
+  @keyframes mascot-float {
+    to {
+      transform: translateY(-18px);
+    }
+  }
+  @keyframes mascot-shadow {
+    to {
+      transform: scaleX(0.86);
+      opacity: 0.7;
+    }
+  }
+  @keyframes mascot-blink {
+    0%,
+    92%,
+    100% {
+      transform: scaleY(1);
+    }
+    95% {
+      transform: scaleY(0.1);
+    }
+  }
+  @keyframes skeleton {
+    50% {
+      opacity: 0.55;
+    }
+  }
   @keyframes fade-in {
     from {
       opacity: 0;

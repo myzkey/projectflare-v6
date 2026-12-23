@@ -78,3 +78,22 @@ export async function createTaskCommentUseCase(
   const notificationTarget = await ports.collaboration.findTaskNotificationTarget(input.taskId);
   return { comment, notificationTarget };
 }
+
+/**
+ * Changes a comment's text. Only its author may, and only on the task it was written on; it is marked edited by
+ * `updated_at`. Mentions added by the edit are not notified again.
+ */
+export async function updateTaskCommentUseCase(
+  input: { taskId: string; commentId: string; userId: string; body?: string | null },
+  ports: TaskCollaborationUseCasePorts,
+): Promise<TaskComment> {
+  const comment = await ports.collaboration.findComment(input.commentId);
+  if (!comment || comment.task_id !== input.taskId) throw new ApplicationError("comment_not_found", 404);
+  if (comment.author_user_id !== input.userId) throw new ApplicationError("comment_not_yours", 403);
+  const body = input.body?.trim() || "";
+  if (!body) throw new ApplicationError("comment_body_required", 400);
+  if (body === comment.body) return comment;
+  const updatedAt = ports.clock.now();
+  await ports.collaboration.updateComment(comment.id, body, updatedAt);
+  return { ...comment, body, updated_at: updatedAt };
+}

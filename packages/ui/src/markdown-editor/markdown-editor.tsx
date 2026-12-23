@@ -76,6 +76,8 @@ export type MarkdownEditorProps = {
   /** Under the text, e.g. the document's attachments. */
   footer?: ReactNode;
   onUploadFiles?: (files: File[]) => Promise<string[]>;
+  /** focus: the formatting buttons show only while writing, so an idle box is one line (e.g. a comment bar). */
+  toolbar?: "always" | "focus";
   /** Called with the Markdown after each change (for drafts); the form still submits the hidden input. */
   onMarkdownChange?: (markdown: string) => void;
 };
@@ -106,7 +108,10 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   );
 
   const editable = (
-    <div className={cn("relative min-w-0", previewing && "hidden")}>
+    // In a <Field> the editor sits in a <label>, which passes a click on the text to its first button (Heading):
+    // the text keeps its clicks. Lexical places the caret on mousedown, and handles check boxes itself.
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+    <div className={cn("relative min-w-0", previewing && "hidden")} onClick={(event) => event.preventDefault()}>
       <RichTextPlugin
         contentEditable={
           <ContentEditable
@@ -122,7 +127,12 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   );
 
   return (
-    <div className={editorShellClass(variant)}>
+    <div
+      className={cn(
+        editorShellClass(variant),
+        props.toolbar === "focus" && "[&:not(:focus-within)>div:first-of-type]:hidden",
+      )}
+    >
       <input type="hidden" name={props.name} value={markdown} />
       <LexicalComposer initialConfig={initialConfig}>
         <EditorToolbar

@@ -103,6 +103,51 @@ describe("projects", () => {
     ).rejects.toMatchObject({ code: "invalid_role", status: 400 });
   });
 
+  it("changes the description and period: left out keeps them, null or empty clears them", async () => {
+    const { ports, updateProject } = createPorts(["site"]);
+    await updateProjectUseCase(
+      "prj_site",
+      { description: "  Offline and push  ", startsOn: "2026-11-27", dueOn: "2027-02-05" },
+      ports,
+    );
+    expect(updateProject).toHaveBeenLastCalledWith(
+      "prj_site",
+      expect.objectContaining({ description: "Offline and push", starts_on: "2026-11-27", due_on: "2027-02-05" }),
+    );
+    await updateProjectUseCase("prj_site", { description: "", startsOn: null, dueOn: "" }, ports);
+    expect(updateProject).toHaveBeenLastCalledWith(
+      "prj_site",
+      expect.objectContaining({ description: null, starts_on: null, due_on: null }),
+    );
+  });
+
+  it("gives a project an icon and colour, refusing what is not one emoji or not a project colour", async () => {
+    const { ports, updateProject } = createPorts(["site"]);
+    await updateProjectUseCase("prj_site", { icon: " 🚀 ", color: "violet" }, ports);
+    expect(updateProject).toHaveBeenLastCalledWith(
+      "prj_site",
+      expect.objectContaining({ icon: "🚀", color: "violet" }),
+    );
+    // A flag, or a person with a skin tone, is one emoji too.
+    for (const icon of ["🇯🇵", "👩🏽‍💻", "❤️"]) {
+      await updateProjectUseCase("prj_site", { icon }, ports);
+      expect(updateProject).toHaveBeenLastCalledWith("prj_site", expect.objectContaining({ icon }));
+    }
+    for (const icon of ["A", "🚀🚀", "ab", "1"]) {
+      await expect(updateProjectUseCase("prj_site", { icon }, ports)).rejects.toMatchObject({
+        code: "invalid_project_icon",
+        status: 400,
+      });
+    }
+    await expect(updateProjectUseCase("prj_site", { color: "#ff0000" }, ports)).rejects.toMatchObject({
+      code: "invalid_project_color",
+      status: 400,
+    });
+    // Empty or null takes them away.
+    await updateProjectUseCase("prj_site", { icon: "", color: null }, ports);
+    expect(updateProject).toHaveBeenLastCalledWith("prj_site", expect.objectContaining({ icon: null, color: null }));
+  });
+
   it("changes the slug, keeping its own and refusing another project's", async () => {
     const { ports, updateProject } = createPorts(["site", "blog"]);
     await updateProjectUseCase("prj_site", { slug: "site" }, ports);

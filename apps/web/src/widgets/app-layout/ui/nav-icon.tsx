@@ -4,10 +4,8 @@ import {
   GanttChart,
   LayoutDashboard,
   ListChecks,
-  PlugZap,
-  RadioTower,
   Settings,
-  Users,
+  SlidersHorizontal,
 } from "lucide-react";
 import type { NavigationView } from "@/shared/routing";
 
@@ -17,9 +15,7 @@ const icons: Record<NavigationView, typeof LayoutDashboard> = {
   board: Columns3,
   plan: GanttChart,
   wiki: BookOpenText,
-  integrations: RadioTower,
-  plugins: PlugZap,
-  members: Users,
+  projectSettings: SlidersHorizontal,
   settings: Settings,
 };
 

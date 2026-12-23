@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { loadLanguage } from "./create-i18n";
 import type { Locale } from "./locales";
 import type { Namespace, Translate } from "./types";
 
@@ -21,6 +22,7 @@ export function useLocale() {
   const { i18n } = useTranslation();
   return {
     locale: i18n.language as Locale,
-    setLocale: (locale: Locale) => void i18n.changeLanguage(locale),
+    // Another language's translations load first, so the page switches once, all of it translated.
+    setLocale: (locale: Locale) => void loadLanguage(i18n, locale).then(() => i18n.changeLanguage(locale)),
   };
 }

@@ -24,14 +24,18 @@ export function ProjectList(props: { title: string; count?: number; action?: Rea
 }
 
 /** A project's coloured tile with its initial. */
-function ProjectTile({ name, color }: { name: string; color: string }) {
+/** The project's emoji on a tint of its colour, or the first letter of its name on its colour. */
+function ProjectTile({ name, color, icon }: { name: string; color: string; icon?: string | null }) {
   return (
     <span
       aria-hidden
-      className="grid size-8 shrink-0 place-items-center rounded-lg text-md font-semibold text-white"
-      style={{ background: color }}
+      className={cn(
+        "grid size-8 shrink-0 place-items-center rounded-lg font-semibold text-white",
+        icon ? "text-[17px] leading-none" : "text-md",
+      )}
+      style={{ background: icon ? `color-mix(in oklab, ${color} 16%, white)` : color }}
     >
-      {[...name.trim()][0]?.toUpperCase()}
+      {icon || [...name.trim()][0]?.toUpperCase()}
     </span>
   );
 }
@@ -43,6 +47,8 @@ function ProjectTile({ name, color }: { name: string; color: string }) {
 export function ProjectRow(props: {
   name: string;
   color: string;
+  /** The project's emoji, shown in its tile in place of its initial. */
+  icon?: string | null;
   meta?: ReactNode;
   status?: ReactNode;
   current?: boolean;
@@ -58,7 +64,7 @@ export function ProjectRow(props: {
         className="flex min-h-16 w-full min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-2.5 text-start transition hover:bg-hover"
         onClick={props.onClick}
       >
-        <ProjectTile name={props.name} color={props.color} />
+        <ProjectTile name={props.name} color={props.color} icon={props.icon} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate text-md font-medium text-fg">{props.name}</span>
           {props.meta && <span className="truncate text-sm text-fg-subtle tabular-nums">{props.meta}</span>}

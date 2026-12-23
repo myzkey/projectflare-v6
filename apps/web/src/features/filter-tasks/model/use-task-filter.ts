@@ -12,6 +12,11 @@ export function useAssigneeFilter() {
   return useQueryState("assignee", parseAsString.withDefault("all"));
 }
 
+/** Which milestone's tasks are shown, kept in the URL (?milestone=): all, none (in no milestone) or its id. */
+export function useMilestoneFilter() {
+  return useQueryState("milestone", parseAsString.withDefault("all"));
+}
+
 /** The order of the tasks, kept in the URL (?sort=). */
 export function useTaskSort() {
   return useQueryState("sort", parseAsStringLiteral(taskSorts).withDefault("default"));

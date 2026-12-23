@@ -60,7 +60,7 @@ export function TaskList(props: {
     }
     return counts;
   }, [allTasks, statuses]);
-  if (!props.tasks.length) return <EmptyState>{t("empty")}</EmptyState>;
+  if (!props.tasks.length) return <EmptyState mascot={true}>{t("empty")}</EmptyState>;
   const { selection, sort } = props;
   const ids = props.tasks.map((row) => row.task.id);
   const sortBy = (column: SortableColumn) =>

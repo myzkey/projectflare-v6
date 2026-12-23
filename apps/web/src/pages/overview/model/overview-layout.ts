@@ -1,7 +1,9 @@
 import { moveId } from "@/shared/lib";
 
 /** The cards of a project's overview: the main column, then the side column. */
-export const mainSections = ["stats", "milestones", "byStatus", "byMember", "flow"] as const;
+// "stats" (progress, open, overdue, next milestone) was removed: each repeated another card. A saved layout that
+// lists it is read without it.
+export const mainSections = ["milestones", "byStatus", "byMember", "flow"] as const;
 export const asideSections = ["about", "dueSoon", "activity"] as const;
 export type MainSection = (typeof mainSections)[number];
 export type AsideSection = (typeof asideSections)[number];
@@ -10,7 +12,15 @@ export type OverviewSection = MainSection | AsideSection;
 /** Each person's own arrangement of the overview, the same in every project. */
 export type OverviewLayout = { main: MainSection[]; aside: AsideSection[]; hidden: OverviewSection[] };
 
-export const defaultOverviewLayout: OverviewLayout = { main: [...mainSections], aside: [...asideSections], hidden: [] };
+/**
+ * What a project looks like now and what is next; the breakdowns (by status, by member) and the flow metrics are
+ * there to be shown from "Edit layout". A layout someone saved keeps what they chose.
+ */
+export const defaultOverviewLayout: OverviewLayout = {
+  main: [...mainSections],
+  aside: [...asideSections],
+  hidden: ["byStatus", "byMember", "flow"],
+};
 
 /** Keeps every known card once, in the saved order; cards added in a later version join at the end. */
 function complete<T extends string>(saved: unknown, known: readonly T[]): T[] {
@@ -20,7 +30,8 @@ function complete<T extends string>(saved: unknown, known: readonly T[]): T[] {
 }
 
 export function parseOverviewLayout(value: unknown): OverviewLayout {
-  if (!value || typeof value !== "object") return defaultOverviewLayout;
+  if (!value || typeof value !== "object")
+    return { ...defaultOverviewLayout, hidden: [...defaultOverviewLayout.hidden] };
   const saved = value as Record<string, unknown>;
   const all: readonly OverviewSection[] = [...mainSections, ...asideSections];
   return {

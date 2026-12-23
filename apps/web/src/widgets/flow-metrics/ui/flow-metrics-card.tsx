@@ -8,7 +8,7 @@ import {
   Section,
   SegmentedControl,
   SegmentedItem,
-  Text,
+  SkeletonGrid,
 } from "@projectflare/ui";
 import { CheckCircle2, Hourglass, RotateCcw, Timer } from "lucide-react";
 import { useState } from "react";
@@ -68,11 +68,7 @@ export function FlowMetricsCard({ projectId }: { projectId: string | null }) {
       }
     >
       {!metrics ? (
-        isPending && (
-          <Text size="sm" tone="muted">
-            {t("loading")}
-          </Text>
-        )
+        isPending && <SkeletonGrid label={t("loading")} count={4} shape="tile" />
       ) : empty ? (
         <EmptyState>{t("empty")}</EmptyState>
       ) : (

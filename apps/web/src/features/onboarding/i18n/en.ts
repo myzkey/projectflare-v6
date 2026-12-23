@@ -1,0 +1,32 @@
+import type { TranslationOf } from "@/shared/i18n";
+import type { onboardingJa } from "./ja";
+
+export const onboardingEn = {
+  checklistTitle: "Getting started",
+  checklistProgress: "{{done}} of {{total}} done",
+  hideChecklist: "Hide",
+  done: "Done",
+  sampleTitle: "Remove the sample project",
+  sampleHelp: "“{{name}}” is there to try things out. Remove it with its tasks and wiki once you no longer need it.",
+  removeSample: "Remove",
+  removeSampleConfirm: "This removes “{{name}}” with its tasks, wiki and files. It cannot be undone.",
+  removeSampleConfirmButton: "Remove",
+  cancel: "Cancel",
+  sampleRemoved: "The sample project was removed.",
+  projectTitle: "Create your first project",
+  projectHelp: "Where your team's work comes together. A name is enough to start.",
+  createProject: "Create",
+  inviteTitle: "Invite your team",
+  inviteHelp: "Invite people by email. When an email cannot be sent, you can share the invitation link instead.",
+  invite: "Invite",
+  updatesTitle: "Get ready for updates",
+  updatesHelp: "Register a deploy hook once, and new releases can be installed from the admin screen.",
+  openUpdates: "Open settings",
+  welcomeTitle: "Welcome to {{workspace}}",
+  welcomeHelp: "Three places to start with your team's work in ProjectFlare:",
+  welcomeMyTasks: "My tasks: the tasks assigned to you, soonest due first.",
+  welcomeMentions: "Notifications: @mentions and assignments. Write “@name” in a comment to let someone know.",
+  welcomeProfile: "Personal settings: your display name and language.",
+  openProfile: "Open personal settings",
+  start: "Get started",
+} as const satisfies TranslationOf<typeof onboardingJa>;

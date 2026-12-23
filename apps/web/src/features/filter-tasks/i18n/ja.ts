@@ -4,6 +4,9 @@ export const filterTasksJa = {
   assigneeAll: "全員",
   assigneeMe: "自分",
   assigneeNone: "未割り当て",
+  milestone: "マイルストーン",
+  milestoneAll: "すべてのマイルストーン",
+  milestoneNone: "マイルストーンなし",
   sort: "並び順",
   sortBy: "{{column}}で並べ替え",
   sorts: {

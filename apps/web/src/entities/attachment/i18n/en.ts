@@ -8,5 +8,6 @@ export const attachmentEn = {
   empty: "No media yet.",
   insert: "Insert",
   attach: "Attach image or video",
+  dropToComment: "Drop to attach to a comment",
   copyMarkdown: "Copy Markdown",
 } as const satisfies TranslationOf<typeof attachmentJa>;

@@ -11,6 +11,7 @@ import {
   Pill,
   SegmentedControl,
   SegmentedItem,
+  Skeleton,
   Stack,
   Swatch,
   Text,
@@ -19,7 +20,7 @@ import {
 import { CalendarDays, ChevronsDownUp, ChevronsUpDown, Maximize2 } from "lucide-react";
 import { parseAsArrayOf, parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { useMemo, useRef } from "react";
-import { projectColor, useProjects, useSession } from "@/entities/project";
+import { useProjectLook, useProjects, useSession } from "@/entities/project";
 import { useWorkspaceTasks } from "@/entities/task";
 import { useAppTranslation } from "@/shared/i18n";
 import { formatShortDate } from "@/shared/lib";
@@ -47,11 +48,12 @@ const localToday = () => {
  * which open the task.
  */
 export function RoadmapPage() {
+  const lookOf = useProjectLook();
   const { t } = useAppTranslation(roadmapNs);
   const { t: ganttT, locale } = useAppTranslation(ganttNs);
   const { workspace } = useSession();
   const { projects } = useProjects();
-  const { tasks, truncated } = useWorkspaceTasks(workspace?.id ?? null, {
+  const { tasks, truncated, isPending } = useWorkspaceTasks(workspace?.id ?? null, {
     assignee: "any",
     status: "all",
     limit: 1000,
@@ -66,8 +68,8 @@ export function RoadmapPage() {
     [projects, workspace],
   );
   const rows = useMemo(
-    () => roadmapRows(visible, tasks, new Set(open), localToday(), projectColor),
-    [visible, tasks, open],
+    () => roadmapRows(visible, tasks, new Set(open), localToday(), (id) => lookOf(id).color),
+    [visible, tasks, open, lookOf],
   );
   const columns = useMemo<GanttColumn[]>(
     () => [
@@ -101,22 +103,28 @@ export function RoadmapPage() {
           caption: row.kind === "project" && range ? range : undefined,
           prefix:
             row.kind === "project" ? (
-              <Swatch color={projectColor(row.projectId)} />
+              <Swatch color={lookOf(row.projectId).color} icon={lookOf(row.projectId).icon} />
             ) : row.taskKey ? (
               <IdLabel>{row.taskKey}</IdLabel>
             ) : undefined,
           cells:
             row.kind === "project"
-              ? {
-                  state: row.state && <Pill color={stateColors[row.state]}>{t(`state.${row.state}`)}</Pill>,
-                  progress: `${row.progress}%`,
-                }
+              ? isPending
+                ? // Where a project stands is unknown until its tasks load: not "on track" at 0%.
+                  {
+                    state: <Skeleton shape="pill" width="sm" />,
+                    progress: <Skeleton shape="caption" width="xs" align="end" />,
+                  }
+                : {
+                    state: row.state && <Pill color={stateColors[row.state]}>{t(`state.${row.state}`)}</Pill>,
+                    progress: `${row.progress}%`,
+                  }
               : row.kind === "milestone"
                 ? { progress: range }
                 : undefined,
         };
       }),
-    [rows, locale, t],
+    [rows, locale, t, isPending, lookOf],
   );
   const allOpen = visible.length > 0 && visible.every((project) => open.includes(project.id));
 

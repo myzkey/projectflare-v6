@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  createdThisWeek,
-  daysUntil,
-  memberLoad,
-  milestoneProgress,
-} from "../apps/web/src/pages/overview/model/overview-figures";
+import { daysUntil, memberLoad, milestoneProgress } from "../apps/web/src/pages/overview/model/overview-figures";
 import type { Task } from "../packages/admin/src/types";
 
 const task = (id: string, fields: Partial<Task> = {}) =>
@@ -59,10 +54,5 @@ describe("project overview figures", () => {
       ["u1", 1, 0, 25],
       [null, 1, 0, 25],
     ]);
-  });
-
-  it("counts tasks created in the last 7 days", () => {
-    const now = new Date("2026-12-22T12:00:00Z");
-    expect(createdThisWeek([task("old"), task("new", { created_at: "2026-12-20T09:00:00Z" })], now)).toBe(1);
   });
 });

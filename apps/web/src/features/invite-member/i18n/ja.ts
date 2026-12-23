@@ -11,5 +11,6 @@ export const inviteMemberJa = {
   link: "招待リンク",
   copy: "コピー",
   copied: "招待リンクをコピーしました。",
-  hint: "招待された人は、このメールアドレスでログインすると参加できます。",
+  hint: "招待された人は、このメールアドレスでログインすると参加できます。ただし先に Cloudflare Access のポリシーで、このアドレスかドメインのログインを許可しておく必要があります。",
+  accessGuide: "Access で許可する方法",
 } as const;

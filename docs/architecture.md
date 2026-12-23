@@ -208,10 +208,12 @@ packages/admin/src/*          # API client and DTO types
 - A layer imports only from the layers below it (`app → pages → widgets → features → entities → shared`), and another slice only through its `index.ts`. Entities that need each other use `entities/<slice>/@x/<consumer>.ts`. `test/architecture.test.ts` checks these rules.
 - Each slice owns its server state as TanStack Query hooks in `api/` (`useTasks`, `useUpdateTask`, ...). Everything loaded for a project has a key starting with `["projects", projectId]`, so a mutation reloads the project with one invalidation. Failed requests show in the app's toast (`shared/lib/notify.ts`).
 - Moving a task (status, priority, dates, board drag) updates the cache first and rolls back if the request fails.
+- The first screen loads only what it needs. Pages opened less often (settings, wiki, plan, roadmap, integrations, ...) are `lazyPage`s in `app/router.tsx`: they load when first shown, and all of them once the browser is idle. The Markdown renderer and editor load with the first text or editor shown. The sidebar's task counts come from `GET /api/workspaces/:id/task-figures` (counted in the database), not from the tasks; the cross-project task list leaves out descriptions.
 
 Translations follow a typed i18next design:
 
 - Each slice that shows text has `i18n/ja.ts`, `i18n/en.ts`, `i18n/other-locales.ts` and an `index.ts` that declares its namespace with `defineNamespace` (e.g. `entities/task/i18n` → `taskNs`). There is no central catalog; `shared/i18n/common` holds the words every slice uses.
+- Japanese and English load with the slice; `other-locales.ts` is imported only when one of those languages is chosen (`defineNamespace`'s third argument). A slice of a page loaded later joins the running i18next when it is declared.
 - Japanese is the source of truth (`as const`). English is checked with `satisfies TranslationOf<typeof taskJa>`, so a missing or extra key fails the type check. The other 16 locales translate what they can (`OtherLocaleTranslations`) and fall back to English.
 - Components call `useAppTranslation(taskNs)`; only `shared/i18n` talks to i18next. Keys are typed dotted paths (`t("field.title")`), and a text with `{{variables}}` requires them (`t("count", { count })`). Use another namespace's words with a second hook (`const { t: commonT } = useAppTranslation(commonNs)`).
 - Plurals use i18next suffixes on top of the Japanese key (`count_one` in English). `test/i18n-resources.test.ts` checks that every locale uses Japanese's keys and the same `{{variables}}`.

@@ -114,6 +114,35 @@ export function useCreateProject() {
   });
 }
 
+/**
+ * Changes a project's name, key, description or period; the project list (and so every page's title) reloads.
+ * A new key renames every task's key, shown on many pages: then everything reloads.
+ */
+export function useUpdateProject(projectId: string | null) {
+  const queryClient = useQueryClient();
+  const { workspace } = useSession();
+  return useMutation({
+    mutationFn: (body: {
+      name: string;
+      key?: string;
+      icon?: string | null;
+      color?: string | null;
+      description: string;
+      startsOn: string | null;
+      dueOn: string | null;
+    }) => api.updateProject(projectId ?? "", body),
+    // The form explains a taken or invalid key itself.
+    meta: { handlesError: true },
+    onSuccess: (_project, body) => {
+      const before = queryClient
+        .getQueryData<Array<{ id: string; key?: string | null }>>(projectListKey(workspace?.id ?? null))
+        ?.find((project) => project.id === projectId)?.key;
+      if (body.key && before !== body.key) return queryClient.invalidateQueries();
+      return queryClient.invalidateQueries({ queryKey: projectListKey(workspace?.id ?? null) });
+    },
+  });
+}
+
 /** Renames the signed-in user; names shown elsewhere (members, assignees, comments) reload too. */
 export function useUpdateProfile() {
   const queryClient = useQueryClient();

@@ -23,6 +23,8 @@ export type ProjectUpdatePatch = {
   name: string;
   slug: string;
   key: string;
+  icon: string | null;
+  color: string | null;
   description: string | null;
   status: string;
   starts_on: string | null;

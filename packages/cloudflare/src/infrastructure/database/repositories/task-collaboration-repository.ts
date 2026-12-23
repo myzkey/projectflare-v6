@@ -89,6 +89,24 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
         })
         .execute();
     },
+    findComment: async (commentId) => {
+      if (!hasDatabase(env)) return null;
+      return ((await sql()
+        .db.selectFrom("task_comments as c")
+        .leftJoin("users as u", "u.id", "c.author_user_id")
+        .selectAll("c")
+        .select("u.name as author_name")
+        .where("c.id", "=", commentId)
+        .executeTakeFirst()) ?? null) as TaskComment | null;
+    },
+    updateComment: async (commentId, body, updatedAt) => {
+      if (!hasDatabase(env)) return;
+      await sql()
+        .db.updateTable("task_comments")
+        .set({ body, updated_at: updatedAt })
+        .where("id", "=", commentId)
+        .execute();
+    },
     findTaskNotificationTarget: async (taskId) => {
       if (!hasDatabase(env)) return null;
       return (

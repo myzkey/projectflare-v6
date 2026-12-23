@@ -4,6 +4,7 @@ export {
   navigationViews,
   parseRoute,
   registerProjectSlugs,
+  registerTaskKeys,
   type Route,
   routePath,
   useProjectId,

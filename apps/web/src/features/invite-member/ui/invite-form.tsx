@@ -1,5 +1,5 @@
-import { Button, Dialog, Field, Form, Input, Select, Stack, Text, Toast } from "@projectflare/ui";
-import { Copy, Send, UserPlus } from "lucide-react";
+import { Button, Dialog, Field, Form, Inline, Input, LinkChip, Select, Stack, Text, Toast } from "@projectflare/ui";
+import { BookOpen, Copy, Send, UserPlus } from "lucide-react";
 import { useCallback, useState } from "react";
 import { invitableRoles, memberNs, projectRoles, useInvite, useMemberErrorMessage } from "@/entities/member";
 import { useProjects } from "@/entities/project";
@@ -8,12 +8,23 @@ import { commonNs, type Locale, useAppTranslation } from "@/shared/i18n";
 import { formatDate, notify } from "@/shared/lib";
 import { inviteMemberNs } from "../i18n";
 
+/** Where the setup guide says how to let people through Cloudflare Access (an invitation alone does not). */
+const accessPolicyGuideUrl =
+  "https://github.com/myzkey/projectflare/blob/main/docs/setup-browser.md#3-protect-it-with-cloudflare-access";
+
 /**
  * Invites someone into the organization by email, as its admins do: with their organization role, and optionally
  * straight into a project with a project role. When no email could be sent, the invitation link is shown to share
  * by hand. Pages open it from a button with InviteButton.
  */
-export function InviteForm(props: { workspaceId: string | null; defaultProjectId?: string | null }) {
+export function InviteForm(props: {
+  workspaceId: string | null;
+  defaultProjectId?: string | null;
+  /** Each invitation made (or member added), with the address it was for. */
+  onInvited?(email: string, result: InvitationResult): void;
+  /** Whether an address is typed and not sent yet. */
+  onDraftChange?(typed: boolean): void;
+}) {
   const { t, locale } = useAppTranslation(inviteMemberNs);
   const { t: memberT } = useAppTranslation(memberNs);
   const errorMessage = useMemberErrorMessage();
@@ -44,6 +55,8 @@ export function InviteForm(props: { workspaceId: string | null; defaultProjectId
               onSuccess: (value) => {
                 setResult({ ...value, email });
                 form.reset();
+                props.onDraftChange?.(false);
+                props.onInvited?.(email, value);
               },
               onError: (failure) => setError(errorMessage(failure)),
             },
@@ -51,7 +64,13 @@ export function InviteForm(props: { workspaceId: string | null; defaultProjectId
         }}
       >
         <Field label={t("email")}>
-          <Input name="email" type="email" required={true} placeholder="name@example.com" />
+          <Input
+            name="email"
+            type="email"
+            required={true}
+            placeholder="name@example.com"
+            onChange={(event) => props.onDraftChange?.(event.currentTarget.value.trim() !== "")}
+          />
         </Field>
         <Field label={memberT("role")}>
           <Select name="role" defaultValue="member">
@@ -86,6 +105,11 @@ export function InviteForm(props: { workspaceId: string | null; defaultProjectId
         <Text size="xs" tone="subtle">
           {t("hint")}
         </Text>
+        <Inline gap="sm">
+          <LinkChip href={accessPolicyGuideUrl} icon={<BookOpen />}>
+            {t("accessGuide")}
+          </LinkChip>
+        </Inline>
         <Button type="submit" icon={<Send />} disabled={invite.isPending}>
           {t("send")}
         </Button>

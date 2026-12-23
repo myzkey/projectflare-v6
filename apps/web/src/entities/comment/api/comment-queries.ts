@@ -29,7 +29,23 @@ export function useCreateComment(taskId: string | null, projectId: string | null
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: commentKey(taskId) }),
+        // The task's timeline (comments and changes together).
+        queryClient.invalidateQueries({ queryKey: ["projects", projectId, "task-timeline", taskId] }),
         queryClient.invalidateQueries({ queryKey: ["projects", projectId, "notifications"] }),
+      ]),
+  });
+}
+
+/** Changes the text of a comment the user wrote; the task's comments and timeline are reloaded. */
+export function useUpdateComment(taskId: string | null, projectId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ commentId, body }: { commentId: string; body: string }) =>
+      api.updateComment(taskId ?? "", commentId, body),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: commentKey(taskId) }),
+        queryClient.invalidateQueries({ queryKey: ["projects", projectId, "task-timeline", taskId] }),
       ]),
   });
 }

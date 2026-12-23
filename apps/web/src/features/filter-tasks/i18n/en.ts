@@ -7,6 +7,9 @@ export const filterTasksEn = {
   assigneeAll: "Anyone",
   assigneeMe: "Me",
   assigneeNone: "Unassigned",
+  milestone: "Milestone",
+  milestoneAll: "All milestones",
+  milestoneNone: "No milestone",
   sort: "Sort",
   sortBy: "Sort by {{column}}",
   sorts: {

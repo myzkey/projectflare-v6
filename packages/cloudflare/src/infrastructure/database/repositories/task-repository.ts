@@ -80,6 +80,34 @@ export function createD1TaskRepository(env: Env): TaskRepository {
         .execute()) as TaskRow[];
       return results.map(taskFromRow);
     },
+    figuresByProject: async (projectIds, today) => {
+      if (!hasDatabase(env) || !projectIds.length) return [];
+      const rows = await database(env)
+        .db.selectFrom("tasks as t")
+        .leftJoin("task_statuses as s", (join) =>
+          join.onRef("s.project_id", "=", "t.project_id").onRef("s.id", "=", "t.status"),
+        )
+        .select((eb) => [
+          "t.project_id",
+          eb.fn.countAll<number>().as("open"),
+          // due_on may carry a time ("2026-12-23T00:00:00Z"): its day decides.
+          eb.fn
+            .sum<number>(
+              sqlQuery`CASE WHEN t.due_on IS NOT NULL AND substr(t.due_on, 1, 10) < ${today} THEN 1 ELSE 0 END`,
+            )
+            .as("overdue"),
+        ])
+        .where("t.project_id", "in", projectIds)
+        // A status that is no longer defined counts as open, as on the board.
+        .where((eb) => eb.or([eb("s.is_done", "is", null), eb("s.is_done", "=", 0)]))
+        .groupBy("t.project_id")
+        .execute();
+      return rows.map((row) => ({
+        projectId: row.project_id,
+        open: Number(row.open),
+        overdue: Number(row.overdue ?? 0),
+      }));
+    },
     findById: async (id) => {
       if (!hasDatabase(env)) return null;
       const row = (await tasks().where("t.id", "=", id).executeTakeFirst()) as TaskRow | undefined;

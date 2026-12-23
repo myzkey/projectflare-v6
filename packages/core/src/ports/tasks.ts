@@ -63,10 +63,15 @@ export type TaskListFilter = {
   limit: number;
 };
 
+/** A project's open tasks, counted (the sidebar and the projects screen). */
+export type ProjectTaskFigures = { projectId: string; open: number; overdue: number };
+
 export type TaskRepository = {
   listByProjectId(projectId: string): Promise<Task[]>;
   /** Tasks of these projects, soonest due first (no due date last). */
   listByProjectIds(projectIds: string[], filter: TaskListFilter): Promise<Task[]>;
+  /** For each of these projects with open tasks: how many, and how many were due before `today` (YYYY-MM-DD). */
+  figuresByProject(projectIds: string[], today: string): Promise<ProjectTaskFigures[]>;
   findById(id: string): Promise<Task | null>;
   /** The task of the organization with this key (PF-142), given as the project's key and the number. */
   findByKey(workspaceId: string, projectKey: string, number: number): Promise<Task | null>;

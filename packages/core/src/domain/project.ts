@@ -14,6 +14,10 @@ export type Project = {
   slug: string;
   /** Short and uppercase (PF): the start of its tasks' keys (PF-142), unique in its organization. */
   key?: string | null;
+  /** One emoji that marks the project, or null: then its colour alone marks it. */
+  icon?: string | null;
+  /** One of projectColorNames, or null: then its colour follows from its id. */
+  color?: string | null;
   description: string | null;
   status: string;
   starts_on: string | null;
@@ -72,6 +76,21 @@ export function suggestProjectKey(slugOrName: string): string {
     .slice(0, 4);
   const key = words.length >= 2 ? initials : (words[0] ?? "").replace(/[0-9]/g, "").slice(0, 3);
   return isProjectKey(key) ? key : "PRJ";
+}
+
+/** The colours a project can be given: the design's six project colours. */
+export const projectColorNames = ["blue", "teal", "violet", "amber", "rose", "green"] as const;
+export type ProjectColorName = (typeof projectColorNames)[number];
+
+export function isProjectColor(value: string): value is ProjectColorName {
+  return (projectColorNames as readonly string[]).includes(value);
+}
+
+/** A project's icon: exactly one emoji (a flag, a person with a skin tone or a family counts as one). */
+export function isProjectIcon(value: string): boolean {
+  if (!value || value.length > 32) return false;
+  const graphemes = [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(value)];
+  return graphemes.length === 1 && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(value);
 }
 
 /** The task's key (PF-142), or null while its project has no key or it has no number. */

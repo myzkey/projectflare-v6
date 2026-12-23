@@ -1,6 +1,6 @@
 import { NavGroup, NavItem, NavMenu, NavSection, NavSectionAction, useDragReorder } from "@projectflare/ui";
 import { Plus } from "lucide-react";
-import { projectColor, projectNs, usePermissions, useProjectOrder, useProjects, useSession } from "@/entities/project";
+import { projectLook, projectNs, useProjectOrder, useProjects, useSession } from "@/entities/project";
 import { useAppTranslation } from "@/shared/i18n";
 import { usePersonalSetting } from "@/shared/lib";
 import { type NavigationView, navigate, navigationViews } from "@/shared/routing";
@@ -17,12 +17,11 @@ function parseOpenProject(value: unknown): { open: string | null } | undefined {
   return typeof open === "string" || open === null ? { open } : undefined;
 }
 
-/** A project's pages under it in the sidebar, as in its tabs: integrations only for those who manage the project. */
+/** A project's pages under it in the sidebar, as in its tabs; its settings last. */
 function ProjectPageLinks(props: { projectId: string; current: boolean; isActive(view: NavigationView): boolean }) {
   const { t } = useAppTranslation(layoutNs);
-  const permissions = usePermissions(props.projectId);
   return navigationViews
-    .filter((view) => view !== "settings" && (view !== "integrations" || permissions.canManage))
+    .filter((view) => view !== "settings")
     .map((view) => (
       <NavItem
         key={view}
@@ -82,7 +81,8 @@ export function SidebarProjects(props: {
               onToggle={() => setOpenProject({ open: expanded ? null : item.id })}
               item={
                 <NavItem
-                  swatch={projectColor(item.id)}
+                  swatch={projectLook(item).color}
+                  swatchIcon={projectLook(item).icon}
                   label={item.name}
                   count={props.openCount(item.id)}
                   active={current && !expanded}

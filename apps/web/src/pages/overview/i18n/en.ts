@@ -2,18 +2,11 @@ import type { TranslationOf } from "@/shared/i18n";
 import type { overviewJa } from "./ja";
 
 export const overviewEn = {
-  progress: "Progress",
-  progressCaption: "{{done}} / {{total}} tasks",
-  open: "Open",
-  openCaption: "+{{count}} / 7 days",
   overdue: "Overdue",
-  noOverdue: "Nothing overdue",
-  dueSoonCaption: "{{count}} due soon",
-  nextMilestone: "Next milestone",
-  noMilestone: "No upcoming milestones",
   daysLeft: "{{date}} · {{count}} days left",
   dueToday: "{{date}} · today",
   milestones: "Milestones",
+  openMilestoneTasks: "Show its tasks",
   toGantt: "Gantt",
   byStatus: "By status",
   byMember: "By member",
@@ -28,7 +21,6 @@ export const overviewEn = {
   noDescription: "No description yet.",
   dueSoon: "Due soon",
   emptyDueSoon: "Nothing overdue or due soon.",
-  summary: "Key figures",
   flowMetrics: "Flow metrics",
   noMilestones: "No milestones yet.",
   editLayout: "Edit layout",

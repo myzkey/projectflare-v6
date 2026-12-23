@@ -171,6 +171,50 @@ describe.each(testDialects)("task keys on %s", (dialect) => {
     expect(tasks.body[0]).toMatchObject({ id: task.body.id, taskKey: "FLARE-1" });
   });
 
+  it("lets project admins change the description and period, and clear them", async () => {
+    const project = await createProject("Mobile v2");
+    const path = `/api/projects/${project.id}`;
+    const changed = await api("owner@example.com", path, {
+      method: "PATCH",
+      body: { description: "Offline and push", startsOn: "2026-11-27", dueOn: "2027-02-05" },
+    });
+    expect(changed.body).toMatchObject({
+      description: "Offline and push",
+      startsOn: "2026-11-27",
+      dueOn: "2027-02-05",
+    });
+    // A name alone keeps the rest; null clears a date.
+    expect((await api("owner@example.com", path, { method: "PATCH", body: { name: "Mobile v3" } })).body).toMatchObject(
+      {
+        name: "Mobile v3",
+        startsOn: "2026-11-27",
+      },
+    );
+    const cleared = await api("owner@example.com", path, {
+      method: "PATCH",
+      body: { description: "", startsOn: null, dueOn: null },
+    });
+    expect(cleared.body).toMatchObject({ description: null, startsOn: null, dueOn: null });
+    expect((await api("dev@example.com", path, { method: "PATCH", body: { description: "x" } })).status).toBe(403);
+  });
+
+  it("lets project admins give the project an icon and colour, kept by other changes", async () => {
+    const project = await createProject("Mobile v2");
+    const path = `/api/projects/${project.id}`;
+    const changed = await api("owner@example.com", path, { method: "PATCH", body: { icon: "📱", color: "teal" } });
+    expect(changed.body).toMatchObject({ icon: "📱", color: "teal" });
+    expect((await api("owner@example.com", path, { method: "PATCH", body: { name: "Mobile v3" } })).body).toMatchObject(
+      { icon: "📱", color: "teal" },
+    );
+    const listed = await api("owner@example.com", "/api/workspaces/ws_demo/projects");
+    expect(listed.body).toEqual(expect.arrayContaining([expect.objectContaining({ id: project.id, icon: "📱" })]));
+    expect((await api("owner@example.com", path, { method: "PATCH", body: { icon: "x" } })).status).toBe(400);
+    expect(
+      (await api("owner@example.com", path, { method: "PATCH", body: { icon: null, color: null } })).body,
+    ).toMatchObject({ icon: null, color: null });
+    expect((await api("dev@example.com", path, { method: "PATCH", body: { icon: "🔥" } })).status).toBe(403);
+  });
+
   it("finds a task by its key for people who can see its project", async () => {
     const project = await createProject("Platform Flare");
     const task = await api("owner@example.com", `/api/projects/${project.id}/tasks`, {

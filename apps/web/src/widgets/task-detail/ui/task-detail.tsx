@@ -1,8 +1,7 @@
 import {
   Button,
   Card,
-  CommentItem,
-  CommentThread,
+  DropZone,
   EmptyState,
   IconButton,
   IdLabel,
@@ -15,27 +14,26 @@ import {
   SidePanel,
   SplitLayout,
   Stack,
-  TabBar,
-  TabItem,
   Text,
-  TextButton,
+  Loading,
+  Skeleton,
+  SkeletonLines,
 } from "@projectflare/ui";
-import { ArrowLeft, Link2, Maximize2, Pencil } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { AttachmentGrid, useAttachments } from "@/entities/attachment";
-import { CommentBody, commentNs, useComments } from "@/entities/comment";
+import { ArrowLeft, Copy, Link2, Maximize2, Pencil } from "lucide-react";
+import type { ReactNode } from "react";
+import { AttachmentGrid, attachmentNs, useAttachments } from "@/entities/attachment";
 import { usePermissions } from "@/entities/project";
 import { taskNs, useTasks } from "@/entities/task";
-import { CommentForm } from "@/features/add-comment";
+import { CommentForm, useDropIntoComment } from "@/features/add-comment";
 import type { Task } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
-import { formatDate, notify } from "@/shared/lib";
+import { notify } from "@/shared/lib";
 import { routePath } from "@/shared/routing";
 import { taskDetailNs } from "../i18n";
 import { TaskDependencies } from "./task-dependencies";
-import { TaskHistory } from "./task-history";
 import { TaskLinks } from "./task-links";
 import { TaskProperties } from "./task-properties";
+import { TaskTimeline } from "./task-timeline";
 import { TaskSubtasks } from "./task-subtasks";
 
 type TaskDetailProps = {
@@ -46,12 +44,13 @@ type TaskDetailProps = {
 };
 
 /** Where the task is: its key and milestone (or category), for the top of the page or panel. */
-function TaskEyebrow({ task }: { task: Task }) {
+function TaskEyebrow({ task, withKey = true }: { task: Task; withKey?: boolean }) {
   const where = task.milestone_name || task.category_name;
+  const key = withKey ? task.task_key : null;
   return (
     <>
-      {task.task_key && <IdLabel>{task.task_key}</IdLabel>}
-      {task.task_key && where && (
+      {key && <IdLabel>{key}</IdLabel>}
+      {key && where && (
         <Text size="xs" tone="subtle">
           ·
         </Text>
@@ -65,52 +64,47 @@ function TaskEyebrow({ task }: { task: Task }) {
   );
 }
 
-/** Comments, and the history of changes, as two tabs. */
+/** Comments and changes in one timeline. */
 function TaskActivity({ task }: { task: Task }) {
-  const { t, locale } = useAppTranslation(taskDetailNs);
-  const { t: commentT } = useAppTranslation(commentNs);
-  const { t: commonT } = useAppTranslation(commonNs);
-  const { comments, hasMore, loadMore } = useComments(task.id);
-  const [tab, setTab] = useState<"comments" | "history">("comments");
+  const { t } = useAppTranslation(taskDetailNs);
   return (
-    <Stack gap="none">
-      <TabBar>
-        <TabItem active={tab === "comments"} onClick={() => setTab("comments")}>
-          {comments.length ? `${commentT("title")} ${comments.length}` : commentT("title")}
-        </TabItem>
-        <TabItem active={tab === "history"} onClick={() => setTab("history")}>
-          {t("history")}
-        </TabItem>
-      </TabBar>
-      {tab === "comments" ? (
-        <CommentThread label={commentT("title")}>
-          {comments.length ? (
-            comments.map((comment) => (
-              <CommentItem
-                key={comment.id}
-                author={comment.author_name || commonT("unknown")}
-                time={formatDate(comment.created_at, locale)}
-              >
-                <CommentBody body={comment.body} />
-              </CommentItem>
-            ))
-          ) : (
-            <Text as="p" size="sm" tone="muted">
-              {commentT("empty")}
-            </Text>
-          )}
-          {hasMore && <TextButton onClick={loadMore}>{commentT("showMore")}</TextButton>}
-        </CommentThread>
-      ) : (
-        <TaskHistory task={task} />
-      )}
-    </Stack>
+    <Section title={t("activity")}>
+      <TaskTimeline task={task} />
+    </Section>
   );
 }
 
 /** The title (its status is changed in the properties). */
-function TaskTitle({ task }: { task: Task }) {
-  return <ItemTitle>{task.title}</ItemTitle>;
+function TaskTitle({ task, withKey = false }: { task: Task; withKey?: boolean }) {
+  if (!withKey || !task.task_key) return <ItemTitle>{task.title}</ItemTitle>;
+  return (
+    <Stack gap="xs">
+      <Inline gap="xs">
+        <IdLabel>{task.task_key}</IdLabel>
+        <CopyKeyButton taskKey={task.task_key} />
+      </Inline>
+      <ItemTitle>{task.title}</ItemTitle>
+    </Stack>
+  );
+}
+
+/** Copies the task's key alone (MOB-4), e.g. for a commit message or a chat. */
+function CopyKeyButton({ taskKey }: { taskKey: string }) {
+  const { t } = useAppTranslation(taskDetailNs);
+  return (
+    <IconButton
+      variant="ghost"
+      size="sm"
+      label={t("copyKey", { key: taskKey })}
+      icon={<Copy />}
+      onClick={() => {
+        void navigator.clipboard
+          ?.writeText(taskKey)
+          .then(() => notify.success(t("keyCopied", { key: taskKey })))
+          .catch(notify.error);
+      }}
+    />
+  );
 }
 
 /** The body of a task in the panel: title, its properties, then its sections and activity. */
@@ -196,20 +190,71 @@ export function TaskDetail(props: TaskDetailProps & { onBack(): void }) {
       {t("backToTasks")}
     </Button>
   );
+  if (!task && isPending) {
+    // The page's own layout, with grey lines where the title, the text and the properties will be.
+    return (
+      <PageColumn width="detail">
+        <div>{back}</div>
+        <Loading label={commonT("loadingContent")}>
+          <SplitLayout
+            stickyAside={true}
+            lead={
+              <Card density="roomy">
+                <Skeleton shape="title" width="2/3" />
+                <SkeletonLines count={3} />
+              </Card>
+            }
+            aside={
+              <Panel title={t("properties")}>
+                <SkeletonLines count={5} />
+              </Panel>
+            }
+          >
+            <Card density="roomy">
+              <SkeletonLines count={3} />
+            </Card>
+          </SplitLayout>
+        </Loading>
+      </PageColumn>
+    );
+  }
   if (!task) {
     return (
       <PageColumn width="detail">
         <div>{back}</div>
-        {!isPending && <EmptyState>{t("notFound")}</EmptyState>}
+        <EmptyState mascot={true}>{t("notFound")}</EmptyState>
       </PageColumn>
     );
   }
+  const layout = (
+    <SplitLayout
+      stickyAside={true}
+      // The comment box stays at the bottom of the screen, as in the panel.
+      footer={canEdit ? <CommentForm task={task} /> : undefined}
+      lead={
+        <Card density="roomy">
+          <TaskTitle task={task} withKey={true} />
+          <TaskSections task={task} onOpenTask={props.onOpenTask} />
+        </Card>
+      }
+      aside={
+        <Panel title={t("properties")}>
+          <TaskProperties task={task} onOpenTask={props.onOpenTask} />
+        </Panel>
+      }
+    >
+      <Card density="roomy">
+        <TaskActivity task={task} />
+      </Card>
+    </SplitLayout>
+  );
   return (
     <PageColumn width="detail">
       <Inline justify="between" gap="sm" wrap={true}>
         <Inline gap="sm">
           {back}
-          <TaskEyebrow task={task} />
+          {/* The key is above the title, with its copy button. */}
+          <TaskEyebrow task={task} withKey={false} />
         </Inline>
         <Inline gap="xs">
           <CopyLinkButton task={task} />
@@ -220,26 +265,19 @@ export function TaskDetail(props: TaskDetailProps & { onBack(): void }) {
           )}
         </Inline>
       </Inline>
-      <SplitLayout
-        stickyAside={true}
-        lead={
-          <Card density="roomy">
-            <TaskTitle task={task} />
-            <TaskSections task={task} onOpenTask={props.onOpenTask} />
-          </Card>
-        }
-        aside={
-          <Panel title={t("properties")}>
-            <TaskProperties task={task} onOpenTask={props.onOpenTask} />
-          </Panel>
-        }
-      >
-        <Card density="roomy">
-          <TaskActivity task={task} />
-          {canEdit && <CommentForm task={task} />}
-        </Card>
-      </SplitLayout>
+      {canEdit ? <TaskDrop task={task}>{layout}</TaskDrop> : layout}
     </PageColumn>
+  );
+}
+
+/** Images and videos dropped anywhere on the task's page go into its comment box (and so to the task). */
+function TaskDrop({ task, children }: { task: Task; children: ReactNode }) {
+  const { t } = useAppTranslation(attachmentNs);
+  const drop = useDropIntoComment(task);
+  return (
+    <DropZone label={t("dropToComment")} onFiles={(files) => void drop(files)}>
+      {children}
+    </DropZone>
   );
 }
 

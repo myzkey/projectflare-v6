@@ -6,7 +6,7 @@ import { joinNs } from "../i18n";
 export function NoAccessPage({ email }: { email: string | null }) {
   const { t } = useAppTranslation(joinNs);
   return (
-    <FocusScreen brand={<Brand name="ProjectFlare" />} title={t("noAccessTitle")}>
+    <FocusScreen brand={<Brand name="ProjectFlare" />} title={t("noAccessTitle")} mascot={true}>
       <Text tone="muted">{t("noAccessHelp")}</Text>
       {email && (
         <Text size="xs" tone="subtle">

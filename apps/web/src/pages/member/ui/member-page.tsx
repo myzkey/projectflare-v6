@@ -29,7 +29,7 @@ export function MemberPage({ userId }: { userId: string }) {
     return (
       <PageColumn width="wide">
         {back}
-        {!isPending && <EmptyState icon={<UserRound />}>{t("notFound")}</EmptyState>}
+        {!isPending && <EmptyState mascot={true}>{t("notFound")}</EmptyState>}
       </PageColumn>
     );
   }

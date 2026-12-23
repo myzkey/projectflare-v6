@@ -8,11 +8,14 @@ import {
   Inline,
   KpiItem,
   KpiStrip,
+  ListSkeleton,
+  Loading,
   Panel,
   RowTitle,
   SegmentedControl,
   SegmentedItem,
   Select,
+  Skeleton,
   Sheet,
   ShowOn,
   SplitLayout,
@@ -33,7 +36,7 @@ import { ChevronDown, ListFilter } from "lucide-react";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { type ReactNode, useMemo, useState } from "react";
 import { useWorkspaceMembers } from "@/entities/member";
-import { projectColor, useProjects, useSession } from "@/entities/project";
+import { projectLook, useProjectLook, useProjects, useSession } from "@/entities/project";
 import {
   type DueGroup,
   DueDate,
@@ -47,7 +50,7 @@ import {
 import { PrioritySelect } from "@/features/change-task-priority";
 import { StatusSelect } from "@/features/change-task-status";
 import type { Task } from "@/shared/api";
-import { useAppTranslation } from "@/shared/i18n";
+import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { formatShortDate } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
 import { MentionsPanel } from "@/widgets/mentions-panel";
@@ -74,7 +77,9 @@ const groupLimit = 10;
  * Beside them, how the week looks.
  */
 export function MyTasksPage() {
+  const lookOf = useProjectLook();
   const { t, locale } = useAppTranslation(myTasksNs);
+  const { t: commonT } = useAppTranslation(commonNs);
   const { workspace } = useSession();
   const workspaceId = workspace?.id ?? null;
   const { projects } = useProjects();
@@ -101,6 +106,8 @@ export function MyTasksPage() {
   );
   const week = useMemo(() => dueThisWeek(shown), [shown]);
   const count = (group: DueGroup) => byDue.find((entry) => entry.group === group)?.tasks.length ?? 0;
+  // Before the first load the figures are unknown, not zero.
+  const figure = (value: number) => (isPending ? <Skeleton shape="figure" width="xs" /> : value);
   const projectName = (id: string) => projects.find((project) => project.id === id)?.name ?? id;
   const mine = assignee === "me";
   const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
@@ -163,7 +170,7 @@ export function MyTasksPage() {
             ))}
           </Select>
           <Text size="xs" tone="subtle" numeric={true}>
-            {t("count", { count: shown.length })}
+            {isPending ? <Skeleton shape="caption" width="xs" /> : t("count", { count: shown.length })}
           </Text>
         </ShowOn>
       </Inline>
@@ -205,7 +212,7 @@ export function MyTasksPage() {
               ...projects.map((project) => ({
                 value: project.id,
                 label: project.name,
-                leading: <Swatch color={projectColor(project.id)} size="sm" />,
+                leading: <Swatch color={projectLook(project).color} icon={projectLook(project).icon} size="sm" />,
               })),
             ]}
             onChange={(value) => void setProjectId(value || null)}
@@ -217,28 +224,34 @@ export function MyTasksPage() {
         pairAside={true}
         lead={
           <KpiStrip label={t("summary")}>
-            <KpiItem label={t("kpi.overdue")} value={count("overdue")} unit={t("tasksUnit")} tone="danger" />
-            <KpiItem label={t("kpi.today")} value={count("today")} unit={t("tasksUnit")} tone="brand" />
-            <KpiItem label={t("kpi.week")} value={count("today") + count("week")} unit={t("tasksUnit")} />
-            <KpiItem label={t("kpi.noDate")} value={count("noDate")} unit={t("tasksUnit")} />
+            <KpiItem label={t("kpi.overdue")} value={figure(count("overdue"))} unit={t("tasksUnit")} tone="danger" />
+            <KpiItem label={t("kpi.today")} value={figure(count("today"))} unit={t("tasksUnit")} tone="brand" />
+            <KpiItem label={t("kpi.week")} value={figure(count("today") + count("week"))} unit={t("tasksUnit")} />
+            <KpiItem label={t("kpi.noDate")} value={figure(count("noDate"))} unit={t("tasksUnit")} />
           </KpiStrip>
         }
         aside={
           <>
             <Panel title={t("weekTitle")}>
-              <DayBars
-                label={t("weekTitle")}
-                items={week.map((day) => {
-                  const name = weekday.format(new Date(`${day.date}T00:00:00Z`));
-                  return {
-                    key: day.date,
-                    label: name,
-                    value: day.count,
-                    current: day.today,
-                    title: t("weekDay", { date: formatShortDate(day.date, locale), weekday: name, count: day.count }),
-                  };
-                })}
-              />
+              {isPending ? (
+                <Loading label={commonT("loadingContent")}>
+                  <Skeleton shape="chart" width="full" />
+                </Loading>
+              ) : (
+                <DayBars
+                  label={t("weekTitle")}
+                  items={week.map((day) => {
+                    const name = weekday.format(new Date(`${day.date}T00:00:00Z`));
+                    return {
+                      key: day.date,
+                      label: name,
+                      value: day.count,
+                      current: day.today,
+                      title: t("weekDay", { date: formatShortDate(day.date, locale), weekday: name, count: day.count }),
+                    };
+                  })}
+                />
+              )}
             </Panel>
             <MentionsPanel />
           </>
@@ -249,8 +262,9 @@ export function MyTasksPage() {
             {t("truncated")}
           </Toast>
         )}
+        {isPending && <ListSkeleton label={commonT("loadingContent")} rows={8} />}
         {!shown.length && !isPending && (
-          <EmptyState>{mine && status === "open" ? t("emptyMine") : t("empty")}</EmptyState>
+          <EmptyState mascot={true}>{mine && status === "open" ? t("emptyMine") : t("empty")}</EmptyState>
         )}
 
         {grouping === "due"
@@ -270,7 +284,7 @@ export function MyTasksPage() {
                 key={id}
                 title={projectName(id)}
                 count={grouped.length}
-                leading={<Swatch color={projectColor(id)} />}
+                leading={<Swatch color={lookOf(id).color} icon={lookOf(id).icon} />}
               >
                 <LimitedRows rows={grouped}>{(rows) => table(projectName(id), rows, false)}</LimitedRows>
               </GroupSection>
@@ -382,9 +396,10 @@ function TaskTable(props: {
 
 /** A project's colour and name, cut short when it does not fit. */
 function ProjectName({ id, name }: { id: string; name: string }) {
+  const lookOf = useProjectLook();
   return (
     <Inline gap="sm">
-      <Swatch color={projectColor(id)} size="sm" />
+      <Swatch color={lookOf(id).color} icon={lookOf(id).icon} size="sm" />
       <Text size="xs" tone="muted" truncate={true}>
         {name}
       </Text>

@@ -1,4 +1,5 @@
 export const inboxPageJa = {
+  tabs: { notifications: "通知", announcements: "お知らせ" },
   list: "通知の一覧",
   show: "表示",
   all: "すべて",

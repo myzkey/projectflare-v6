@@ -125,6 +125,8 @@ describe("automation and flow metrics UI", () => {
   });
 
   it("shows flow metrics with readable durations", async () => {
+    // Hidden at first: someone who chose to show them.
+    localStorage.setItem("projectflare.overview-layout", JSON.stringify({ hidden: [] }));
     openApp("/projects/p");
     expect(await screen.findByText("3.2日")).toBeTruthy();
     expect(screen.getByText("5時間")).toBeTruthy();

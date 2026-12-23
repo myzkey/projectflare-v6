@@ -70,6 +70,13 @@ come in; they leave at once:
 Pages only fade: a transform would move the fixed drawers inside them while it runs. With
 `prefers-reduced-motion: reduce` every animation and transition is cut to nothing.
 
+## Mascot
+
+A blank-faced ghost (`Mascot`). It keeps the screens where nothing else is: a page left empty
+(`EmptyState mascot`, not lists inside panels), the loading screen, the setup and welcome, and pages that say no
+(`FocusScreen mascot`). It floats and blinks where it stands alone, and its eyes follow the pointer; none of it for
+anyone who asks for less motion. The logo stays the flame.
+
 ## Rules
 
 - One primary button per view (ink). Others are secondary (white, bordered) or ghost.
@@ -88,7 +95,7 @@ Pages only fade: a transform would move the fixed drawers inside them while it r
 - Sidebar (`AppShell`): brand, search (⌘K, `CommandPalette`), my tasks, roadmap, inbox, then the projects with
   their colour and open-task count, settings and the signed-in person at the bottom.
 - A project's pages are tabs in its header (`ProjectHeader`, `HeaderTab`), with its state (on track / behind) and
-  main action. Pages outside a project use `PageHeader` (24px title, optional eyebrow and description).
+  main action. Pages outside a project use the same bar with only their title (and, on phones, the account's avatar before it). Every bar ends with the notifications bell and its unread count (`NotificationButton`), except on phones, whose tab bar has it.
 
 ## Responsive
 

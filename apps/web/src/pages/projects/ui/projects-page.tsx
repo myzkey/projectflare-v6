@@ -1,7 +1,17 @@
-import { ActionRow, Badge, Button, EmptyState, LinkCard, ProjectList, ProjectRow, Stack } from "@projectflare/ui";
+import {
+  ActionRow,
+  Badge,
+  Button,
+  EmptyState,
+  LinkCard,
+  ProjectList,
+  ProjectRow,
+  Skeleton,
+  Stack,
+} from "@projectflare/ui";
 import { ArrowUpDown, Check, GanttChartSquare, Plus } from "lucide-react";
 import { useState } from "react";
-import { projectColor, projectNs, usePermissions, useProjectOrder, useProjects } from "@/entities/project";
+import { projectLook, projectNs, usePermissions, useProjectOrder, useProjects } from "@/entities/project";
 import { useAppTranslation } from "@/shared/i18n";
 import { navigate } from "@/shared/routing";
 import { useProjectFigures } from "@/widgets/app-layout";
@@ -17,7 +27,7 @@ export function ProjectsPage() {
   const { t: projectT } = useAppTranslation(projectNs);
   const { projects } = useProjects();
   const permissions = usePermissions(null);
-  const figures = useProjectFigures();
+  const { figures, isPending: figuresPending } = useProjectFigures();
   const order = useProjectOrder();
   const [arranging, setArranging] = useState(false);
 
@@ -52,10 +62,13 @@ export function ProjectsPage() {
             <ProjectRow
               key={project.id}
               name={project.name}
-              color={projectColor(project.id)}
-              meta={t("open", { count: figure?.open ?? 0 })}
+              color={projectLook(project).color}
+              icon={projectLook(project).icon}
+              meta={figuresPending ? <Skeleton shape="caption" width="sm" /> : t("open", { count: figure?.open ?? 0 })}
               status={
-                figure?.overdue ? (
+                figuresPending ? (
+                  <Skeleton shape="pill" width="sm" />
+                ) : figure?.overdue ? (
                   <Badge tone="danger">{t("behind")}</Badge>
                 ) : (
                   <Badge tone="success">{t("onTrack")}</Badge>
@@ -85,7 +98,7 @@ export function ProjectsPage() {
           />
         )}
       </ProjectList>
-      {!projects.length && <EmptyState>{t("empty")}</EmptyState>}
+      {!projects.length && <EmptyState mascot={true}>{t("empty")}</EmptyState>}
     </Stack>
   );
 }

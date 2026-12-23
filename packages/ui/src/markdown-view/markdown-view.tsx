@@ -1,6 +1,8 @@
 import { type ComponentPropsWithoutRef, type ReactNode, useEffect, useRef } from "react";
+import { headingSlug, type MarkdownHeading } from "./heading-slug";
 import Markdown, { type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { ZoomableImage } from "../image-viewer/image-viewer";
 import { cn } from "../lib/cn";
 
 const baseClass = cn(
@@ -36,7 +38,7 @@ const sizeClass = {
   ),
 } as const;
 
-export type MarkdownHeading = { id: string; text: string; level: 1 | 2 | 3 };
+export type { MarkdownHeading };
 
 export type MarkdownViewProps = {
   markdown: string;
@@ -55,17 +57,6 @@ function textOf(node: HastNode | undefined): string {
   if (!node) return "";
   if (node.type === "text") return node.value ?? "";
   return (node.children ?? []).map(textOf).join("");
-}
-
-/** An id from a heading's text: letters and digits of any script, words joined by "-". */
-export function headingSlug(text: string) {
-  return (
-    text
-      .trim()
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}\s_-]/gu, "")
-      .replace(/\s+/g, "-") || "section"
-  );
 }
 
 /**
@@ -98,9 +89,11 @@ export function MarkdownView({ markdown, size = "sm", onHeadings }: MarkdownView
         </Tag>
       );
     };
-  const components: Components | undefined = onHeadings
-    ? { h1: heading(1), h2: heading(2), h3: heading(3) }
-    : undefined;
+  const components: Components = {
+    // Images open larger when clicked.
+    img: ({ src, alt }) => (typeof src === "string" ? <ZoomableImage src={src} alt={alt ?? ""} /> : null),
+    ...(onHeadings ? { h1: heading(1), h2: heading(2), h3: heading(3) } : {}),
+  };
 
   useEffect(() => {
     if (!onHeadingsRef.current) return;

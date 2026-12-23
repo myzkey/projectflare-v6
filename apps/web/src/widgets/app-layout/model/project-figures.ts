@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useSession } from "@/entities/project";
-import { useWorkspaceTasks } from "@/entities/task";
+import { useProjectTaskFigures } from "@/entities/task";
 
 export type ProjectFigures = { open: number; overdue: number };
 
@@ -11,20 +11,16 @@ const today = () => {
 
 /**
  * Open tasks across the projects, by project: how many, and how many are past their due date (the project is then
- * behind). The sidebar and the projects screen share the one request.
+ * behind), counted by the server. The sidebar and the projects screen share the one request. `isPending` until it
+ * has loaded: a project missing from the map then has no open tasks, but before that nothing is known.
  */
 export function useProjectFigures() {
   const { workspace } = useSession();
-  const { tasks } = useWorkspaceTasks(workspace?.id ?? null, { assignee: "any", status: "open", limit: 1000 });
-  return useMemo(() => {
-    const figures = new Map<string, ProjectFigures>();
-    const now = today();
-    for (const task of tasks) {
-      const count = figures.get(task.project_id) ?? { open: 0, overdue: 0 };
-      count.open++;
-      if (task.due_on && task.due_on.slice(0, 10) < now) count.overdue++;
-      figures.set(task.project_id, count);
-    }
-    return figures;
-  }, [tasks]);
+  const { figures: rows, isPending } = useProjectTaskFigures(workspace?.id ?? null, today());
+  const figures = useMemo(
+    () =>
+      new Map<string, ProjectFigures>(rows.map((row) => [row.project_id, { open: row.open, overdue: row.overdue }])),
+    [rows],
+  );
+  return { figures, isPending };
 }

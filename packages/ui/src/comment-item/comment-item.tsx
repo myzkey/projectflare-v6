@@ -16,11 +16,13 @@ export type CommentItemProps = {
   time?: string;
   /** Shown after the time, e.g. where the change came from. */
   meta?: string;
+  /** At the end of the name line, e.g. an edit button. */
+  actions?: ReactNode;
   children: ReactNode;
 };
 
 /** One comment or change: the author's avatar, their name and the time, then the body. */
-export function CommentItem({ author, time, meta, children }: CommentItemProps) {
+export function CommentItem({ author, time, meta, actions, children }: CommentItemProps) {
   return (
     <article className="flex min-w-0 gap-2.5">
       <Avatar name={author} size="sm" />
@@ -29,6 +31,7 @@ export function CommentItem({ author, time, meta, children }: CommentItemProps) 
           <strong className="font-semibold text-fg">{author}</strong>
           {time && <span className="text-fg-subtle tabular-nums">{time}</span>}
           {meta && <span className="text-fg-subtle">· {meta}</span>}
+          {actions && <span className="ms-auto flex shrink-0 items-center gap-1 self-center">{actions}</span>}
         </div>
         <div className="mt-0.5 min-w-0 leading-[1.7] text-[#33332f]">{children}</div>
       </div>

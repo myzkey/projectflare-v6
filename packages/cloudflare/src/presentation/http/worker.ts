@@ -75,9 +75,12 @@ import {
   listProjectDependencies,
   listProjects,
   listTaskComments,
+  listTaskTimeline,
+  updateTaskComment,
   listTaskDependencies,
   listTasks,
   listWorkspaceTasks,
+  projectTaskFigures,
   listWikiPages,
   listWikiRevisions,
   notifyProject,
@@ -90,6 +93,8 @@ import { handleMcpRequest } from "../mcp/mcp-route";
 import { healthResponse } from "./health";
 import { memberRoutes } from "./member-routes";
 import { tokenRoutes } from "./token-routes";
+import { onboardingRoutes } from "./onboarding-routes";
+import { announcementRoutes } from "./announcement-routes";
 import { systemUpdateRoutes } from "./system-update-routes";
 import { htmlResponse, json, jsonError } from "./responses";
 import {
@@ -171,6 +176,8 @@ export const coreRoutes = {
     json(await createProject(request, env, access.user, params.workspaceId), 201),
   "GET /api/workspaces/:workspaceId/tasks": async ({ request, env, access, params }) =>
     json(await listWorkspaceTasks(request, env, access, params.workspaceId)),
+  "GET /api/workspaces/:workspaceId/task-figures": async ({ request, env, access, params }) =>
+    json(await projectTaskFigures(request, env, access, params.workspaceId)),
   "GET /api/workspaces/:workspaceId/github/repositories": async ({ env, params }) =>
     json(await listGitHubRepositories(env, params.workspaceId)),
   "POST /api/workspaces/:workspaceId/github/repositories": async ({ request, env, params }) =>
@@ -218,8 +225,12 @@ export const coreRoutes = {
     json(await createTaskDependency(env, params.taskId, await request.json()), 201),
   "GET /api/tasks/:taskId/comments": async ({ request, env, params }) =>
     json(await listTaskComments(env, params.taskId, commentPageFrom(request))),
+  "GET /api/tasks/:taskId/timeline": async ({ env, url, params }) =>
+    json(await listTaskTimeline(env, params.taskId, Number(url.searchParams.get("limit")))),
   "POST /api/tasks/:taskId/comments": async ({ request, env, access, params }) =>
     json(await createTaskComment(env, access.user, params.taskId, await request.json()), 201),
+  "PATCH /api/tasks/:taskId/comments/:commentId": async ({ request, env, access, params }) =>
+    json(await updateTaskComment(env, access.user, params.taskId, params.commentId, await request.json())),
   "GET /api/tasks/:taskId/attachments": async ({ env, params }) =>
     json(await listAttachments(env, "task", params.taskId)),
   "POST /api/tasks/:taskId/attachments": async ({ request, env, access, params }) =>
@@ -249,6 +260,8 @@ export const apiHandlers = {
   ...historyRoutes,
   ...inboxRoutes,
   ...systemUpdateRoutes,
+  ...onboardingRoutes,
+  ...announcementRoutes,
 } satisfies Record<ApiRoute, RouteHandler>;
 
 async function handleQueue(batch: MessageBatch<ProjectFlareQueueMessage>, env: Env): Promise<void> {
@@ -416,10 +429,13 @@ async function updateProject(request: Request, env: Env, projectId: string) {
       name: body.name,
       slug: body.slug,
       key: body.key,
+      icon: body.icon,
+      color: body.color,
       description: body.description,
       status: body.status,
-      startsOn: body.startsOn ?? body.starts_on,
-      dueOn: body.dueOn ?? body.due_on,
+      // null clears a date, so a key that is there counts even when null.
+      startsOn: "startsOn" in body ? body.startsOn : body.starts_on,
+      dueOn: "dueOn" in body ? body.dueOn : body.due_on,
       githubRepositoryUrl: body.githubRepositoryUrl ?? body.github_repository_url,
     },
     createProjectUseCasePorts(env),

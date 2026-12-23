@@ -10,5 +10,7 @@ export const commentEn = {
   collapse: "Show less",
   write: "Write a comment",
   send: "Send comment",
+  editComment: "Edit comment",
+  edited: "edited",
   count_one: "{{count}} comment",
 } as const satisfies TranslationOf<typeof commentJa>;

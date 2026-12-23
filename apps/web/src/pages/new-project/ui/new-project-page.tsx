@@ -7,6 +7,6 @@ import { useAppTranslation } from "@/shared/i18n";
 export function NewProjectPage() {
   const { t } = useAppTranslation(projectNs);
   const { isWorkspaceAdmin } = usePermissions();
-  if (!isWorkspaceAdmin) return <EmptyState>{t("adminsOnly")}</EmptyState>;
+  if (!isWorkspaceAdmin) return <EmptyState mascot={true}>{t("adminsOnly")}</EmptyState>;
   return <CreateProjectForm onCancel={() => window.history.back()} />;
 }

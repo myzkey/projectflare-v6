@@ -10,6 +10,22 @@ export type AccessSettingsTable = {
   learned_at: string;
 };
 
+export type AnnouncementReadsTable = {
+  workspace_id: string;
+  user_id: string;
+  item_id: string;
+  read_at: string;
+};
+
+export type AnnouncementsTable = {
+  id: string;
+  workspace_id: string;
+  title: string;
+  body_markdown: Generated<string>;
+  created_by_user_id: string | null;
+  created_at: string;
+};
+
 export type ApiTokensTable = {
   id: string;
   workspace_id: string;
@@ -189,6 +205,8 @@ export type ProjectsTable = {
   slug: Generated<string>;
   key: string | null;
   last_task_number: Generated<number>;
+  icon: string | null;
+  color: string | null;
 };
 
 export type SystemDeploymentsTable = {
@@ -404,6 +422,7 @@ export type WorkspaceMembersTable = {
   user_id: string;
   role: string;
   created_at: Generated<string>;
+  welcomed_at: string | null;
 };
 
 export type WorkspacesTable = {
@@ -411,10 +430,14 @@ export type WorkspacesTable = {
   name: string;
   created_at: Generated<string>;
   updated_at: Generated<string>;
+  onboarded_at: string | null;
+  checklist_dismissed_at: string | null;
 };
 
 export type Database = {
   access_settings: AccessSettingsTable;
+  announcement_reads: AnnouncementReadsTable;
+  announcements: AnnouncementsTable;
   api_tokens: ApiTokensTable;
   attachments: AttachmentsTable;
   audit_logs: AuditLogsTable;

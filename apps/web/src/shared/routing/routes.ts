@@ -7,9 +7,8 @@ export const navigationViews = [
   "board",
   "plan",
   "wiki",
-  "integrations",
-  "plugins",
-  "members",
+  /** The project's settings: general, members, roles, integrations, plugins. */
+  "projectSettings",
   "settings",
 ] as const;
 export type NavigationView = (typeof navigationViews)[number];
@@ -20,6 +19,11 @@ export type View =
   | "task"
   | "newTask"
   | "editTask"
+  /** (Old) a project's integrations and plugins: tabs of its settings now, where the router sends them. */
+  | "integrations"
+  | "plugins"
+  /** The project's members, now a tab of its settings: old links are sent there. */
+  | "members"
   | "newProject"
   | "invite"
   | "account"
@@ -51,6 +55,8 @@ const segments: Record<
     | "task"
     | "newTask"
     | "editTask"
+    | "projectSettings"
+    | "members"
     | "newProject"
     | "settings"
     | "invite"
@@ -69,7 +75,6 @@ const segments: Record<
   wiki: "wiki",
   integrations: "integrations",
   plugins: "plugins",
-  members: "members",
 };
 const viewBySegment = new Map(Object.entries(segments).map(([view, segment]) => [segment, view as View]));
 
@@ -91,14 +96,43 @@ export function registerProjectSlugs(projects: readonly { id: string; slug: stri
 }
 
 /**
+ * Task ids by key and back: a task's URL carries its key (MOB-4) once it is known, an id otherwise (and an old link
+ * with the id still opens it). A key changes with its project's key: a link with the old one then finds nothing.
+ */
+const taskKeyIndex = { byId: new Map<string, string>(), byKey: new Map<string, string>(), version: 0 };
+
+/** Tells routing the keys of some tasks (a project's, or those across projects); pages read the path again. */
+export function registerTaskKeys(tasks: readonly { id: string; task_key?: string | null }[]) {
+  let changed = false;
+  for (const task of tasks) {
+    if (!task.task_key || taskKeyIndex.byId.get(task.id) === task.task_key) continue;
+    const before = taskKeyIndex.byId.get(task.id);
+    if (before) taskKeyIndex.byKey.delete(before);
+    taskKeyIndex.byId.set(task.id, task.task_key);
+    taskKeyIndex.byKey.set(task.task_key, task.id);
+    changed = true;
+  }
+  if (!changed) return;
+  taskKeyIndex.version += 1;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(changeEvent));
+}
+
+/** A task's id from its URL segment: its key (any case) once known, else the segment itself (an id, or a key yet
+ * to be learned). */
+function taskIdFromSegment(segment: string) {
+  return taskKeyIndex.byKey.get(segment.toUpperCase()) ?? segment;
+}
+
+/**
  * /projects                              → the list of projects (the "Projects" tab on phones)
  * /projects/new                          → new project
  * /projects/:slug                        → overview
  * /projects/:slug/tasks                  → task list (also board, gantt, wiki, integrations, plugins)
  * /projects/:slug/tasks/new              → new task
- * /projects/:slug/tasks/:taskId          → task detail
- * /projects/:slug/tasks/:taskId/edit     → edit task
- * /projects/:slug/members                → project members
+ * /projects/:slug/tasks/:key             → task detail (:key is MOB-4; a task id works too)
+ * /projects/:slug/tasks/:key/edit        → edit task
+ * /projects/:slug/settings               → the project's settings: general, members (?tab=)
+ * /projects/:slug/members, /integrations, /plugins → (old) sent to those tabs of the settings
  * /my-tasks                              → tasks across the projects (the signed-in person's by default)
  * /roadmap                               → every project on one timeline
  * /inbox                                 → the signed-in person's notifications
@@ -123,9 +157,12 @@ export function parseRoute(pathname: string): Route {
   if (slug === "new" && !segment) return { view: "newProject", projectId: null, taskId: null };
   const projectId = projectSlugs.bySlug.get(slug) ?? slug;
   if (!segment) return { view: "overview", projectId, taskId: null };
+  if (segment === "settings" && !taskId) return { view: "projectSettings", projectId, taskId: null };
+  if (segment === "members" && !taskId) return { view: "members", projectId, taskId: null };
   if (segment === "tasks" && taskId === "new") return { view: "newTask", projectId, taskId: null };
-  if (segment === "tasks" && taskId && action === "edit") return { view: "editTask", projectId, taskId };
-  if (segment === "tasks" && taskId) return { view: "task", projectId, taskId };
+  if (segment === "tasks" && taskId && action === "edit")
+    return { view: "editTask", projectId, taskId: taskIdFromSegment(taskId) };
+  if (segment === "tasks" && taskId) return { view: "task", projectId, taskId: taskIdFromSegment(taskId) };
   return { view: viewBySegment.get(segment) ?? "overview", projectId, taskId: null };
 }
 
@@ -142,10 +179,12 @@ export function routePath(route: Route) {
   if (!route.projectId) return "/";
   const base = `/projects/${encodeURIComponent(projectSlugs.byId.get(route.projectId) ?? route.projectId)}`;
   if (route.view === "overview") return base;
+  if (route.view === "projectSettings") return `${base}/settings`;
+  if (route.view === "members") return `${base}/members`;
   if (route.view === "newTask") return `${base}/tasks/new`;
   if (route.view === "task" || route.view === "editTask") {
     if (!route.taskId) return `${base}/tasks`;
-    const task = `${base}/tasks/${encodeURIComponent(route.taskId)}`;
+    const task = `${base}/tasks/${encodeURIComponent(taskKeyIndex.byId.get(route.taskId) ?? route.taskId)}`;
     return route.view === "editTask" ? `${task}/edit` : task;
   }
   return `${base}/${segments[route.view]}`;
@@ -161,8 +200,11 @@ function subscribe(onChange: () => void) {
 }
 
 export function useRoute() {
-  // The slugs' version is part of the snapshot, so the path is read again once they are known.
-  const snapshot = useSyncExternalStore(subscribe, () => `${projectSlugs.version}:${window.location.pathname}`);
+  // The slugs' and task keys' versions are part of the snapshot, so the path is read again once they are known.
+  const snapshot = useSyncExternalStore(
+    subscribe,
+    () => `${projectSlugs.version}.${taskKeyIndex.version}:${window.location.pathname}`,
+  );
   return parseRoute(snapshot.slice(snapshot.indexOf(":") + 1));
 }
 

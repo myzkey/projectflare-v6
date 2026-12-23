@@ -1,1 +1,1 @@
-export { CommentForm } from "./ui/comment-form";
+export { CommentForm, useDropIntoComment } from "./ui/comment-form";

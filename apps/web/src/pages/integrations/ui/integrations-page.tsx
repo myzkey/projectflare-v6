@@ -6,11 +6,10 @@ import {
   Input,
   ItemList,
   ItemRow,
-  PageColumn,
+  SegmentedControl,
+  SegmentedItem,
   Panel,
   Select,
-  TabBar,
-  TabItem,
   Text,
   TextButton,
 } from "@projectflare/ui";
@@ -49,7 +48,7 @@ function submit(mutate: (body: Record<string, unknown>, options: { onSuccess(): 
  * GitHub repositories, generic webhooks, notification channels and automation rules of a project,
  * as tabs (?section=).
  */
-export function IntegrationsPage({ projectId }: { projectId: string | null }) {
+export function IntegrationsPage({ projectId }: { projectId: string }) {
   const { t, locale } = useAppTranslation(integrationsNs);
   const { t: taskT } = useAppTranslation(taskNs);
   const { t: commonT } = useAppTranslation(commonNs);
@@ -72,14 +71,14 @@ export function IntegrationsPage({ projectId }: { projectId: string | null }) {
   };
 
   return (
-    <PageColumn width="wide">
-      <TabBar>
+    <>
+      <SegmentedControl label={t("sections")}>
         {sections.map((value) => (
-          <TabItem key={value} active={section === value} onClick={() => setSection(value)}>
+          <SegmentedItem key={value} active={section === value} onClick={() => setSection(value)}>
             {labels[value]}
-          </TabItem>
+          </SegmentedItem>
         ))}
-      </TabBar>
+      </SegmentedControl>
 
       {section === "github" && (
         <>
@@ -260,6 +259,6 @@ export function IntegrationsPage({ projectId }: { projectId: string | null }) {
       )}
 
       {section === "automations" && <AutomationsPanel projectId={projectId} />}
-    </PageColumn>
+    </>
   );
 }

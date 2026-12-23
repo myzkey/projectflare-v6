@@ -1,13 +1,11 @@
 import type {
   AccessUser,
+  AnnouncementList,
   ApiToken,
-  SystemUpdateOverview,
+  Attachment,
   AutomationRule,
   AutomationRun,
-  ProjectMetrics,
-  TaskEvent,
   CreatedApiToken,
-  Attachment,
   GitHubEvent,
   GitHubRepository,
   InboxNotification,
@@ -16,22 +14,28 @@ import type {
   Invitation,
   InvitationPreview,
   InvitationResult,
+  MemberProfile,
   Notification,
   NotificationChannel,
+  OnboardingState,
   PluginDescriptor,
   Project,
   ProjectMember,
+  ProjectMetrics,
   ProjectRole,
+  ProjectTaskFigures,
+  SystemUpdateOverview,
   Task,
   TaskComment,
   TaskDependency,
+  TaskEvent,
+  TaskTimelineItem,
   TaskStatusDefinition,
   WebhookEndpoint,
   WikiPage,
   WikiRevision,
   Workspace,
   WorkspaceMember,
-  MemberProfile,
   WorkspaceRole,
 } from "./types";
 
@@ -144,7 +148,13 @@ export const api = {
   workspace: (workspaceId: string) => requestJson<Workspace>(`/api/workspaces/${workspaceId}`),
   updateWorkspace: (workspaceId: string, body: { name: string }) =>
     patchJson<Workspace>(`/api/workspaces/${workspaceId}`, body),
-  /** Tasks across the projects the caller can see: assignee "me" (default), "any" or a user id; status "open" or "all". */
+  /** Open and overdue tasks of each project the caller can open; `today` is their date (YYYY-MM-DD). */
+  projectTaskFigures: (workspaceId: string, today: string) =>
+    requestJson<ProjectTaskFigures[]>(`/api/workspaces/${workspaceId}/task-figures?today=${encodeURIComponent(today)}`),
+  /**
+   * Tasks across the projects the caller can see: assignee "me" (default), "any" or a user id; status "open" or
+   * "all". Without their descriptions (null): a project's own list has them.
+   */
   workspaceTasks: (
     workspaceId: string,
     filter: { assignee?: string; status?: "open" | "all"; limit?: number } = {},
@@ -177,6 +187,22 @@ export const api = {
       `/api/invite/${encodeURIComponent(token)}/accept`,
       {},
     ),
+  /**
+   * Changes the project's name, key, description or period; dates given as null are cleared. A new key renames
+   * the keys of all its tasks.
+   */
+  updateProject: (
+    projectId: string,
+    body: {
+      name?: string;
+      key?: string;
+      icon?: string | null;
+      color?: string | null;
+      description?: string;
+      startsOn?: string | null;
+      dueOn?: string | null;
+    },
+  ) => patchJson<Project>(`/api/projects/${projectId}`, body),
   projectMembers: (projectId: string) => requestJson<ProjectMember[]>(`/api/projects/${projectId}/members`),
   addProjectMember: (projectId: string, userId: string, role: ProjectRole) =>
     postJson<ProjectMember[]>(`/api/projects/${projectId}/members`, { userId, role }),
@@ -193,6 +219,9 @@ export const api = {
   /** One change to several tasks of a project (at most 100). */
   updateTasks: (projectId: string, taskIds: string[], patch: unknown) =>
     patchJson<Task[]>(`/api/projects/${projectId}/tasks`, { taskIds, patch }),
+  /** The task's comments and changes in one list, newest first: the newest `limit` of both. */
+  taskTimeline: (taskId: string, limit = 30) =>
+    requestJson<TaskTimelineItem[]>(`/api/tasks/${taskId}/timeline?limit=${limit}`),
   taskHistory: (taskId: string, limit = 50, before?: string | null) =>
     requestJson<TaskEvent[]>(
       `/api/tasks/${taskId}/history?${new URLSearchParams({ limit: String(limit), ...(before ? { before } : {}) })}`,
@@ -219,6 +248,9 @@ export const api = {
   comments: (taskId: string, limit = 20, before?: PageCursor | null) =>
     requestJson<TaskComment[]>(`/api/tasks/${taskId}/comments?${pageQuery(limit, before)}`),
   createComment: (taskId: string, body: string) => postJson<TaskComment>(`/api/tasks/${taskId}/comments`, { body }),
+  /** Changes the text of a comment the user wrote. */
+  updateComment: (taskId: string, commentId: string, body: string) =>
+    patchJson<TaskComment>(`/api/tasks/${taskId}/comments/${encodeURIComponent(commentId)}`, { body }),
   taskAttachments: (taskId: string) => requestJson<Attachment[]>(`/api/tasks/${taskId}/attachments`),
   uploadTaskAttachment: (taskId: string, body: FormData) =>
     postForm<Attachment>(`/api/tasks/${taskId}/attachments`, body),
@@ -255,6 +287,15 @@ export const api = {
     requestJson<InboxPage>(
       `/api/workspaces/${workspaceId}/inbox?${pageQuery(limit, before)}${unread ? "&unread=1" : ""}`,
     ),
+  /** The announcements tab: the organization's announcements and the updates of ProjectFlare. */
+  announcements: (workspaceId: string) => requestJson<AnnouncementList>(`/api/workspaces/${workspaceId}/announcements`),
+  /** Marks the given items read, or all of them without ids. */
+  markAnnouncementsRead: (workspaceId: string, itemIds?: string[]) =>
+    postJson<AnnouncementList>(`/api/workspaces/${workspaceId}/announcements/read`, itemIds ? { itemIds } : {}),
+  createAnnouncement: (workspaceId: string, body: { title: string; body: string }) =>
+    postJson<AnnouncementList>(`/api/workspaces/${workspaceId}/announcements`, body),
+  deleteAnnouncement: (workspaceId: string, announcementId: string) =>
+    deleteJson<AnnouncementList>(`/api/workspaces/${workspaceId}/announcements/${encodeURIComponent(announcementId)}`),
   inboxUnreadCount: (workspaceId: string) =>
     requestJson<{ count: number }>(`/api/workspaces/${workspaceId}/inbox/unread-count`),
   markInboxNotification: (notificationId: string, read = true) =>
@@ -277,6 +318,15 @@ export const api = {
   ) => postJson<CreatedApiToken>(`/api/workspaces/${workspaceId}/api-tokens`, body),
   revokeApiToken: (tokenId: string) => deleteJson<ApiToken>(`/api/api-tokens/${encodeURIComponent(tokenId)}`),
   /** Updating the installation (admins of the organization it was set up with). */
+  onboarding: (workspaceId: string) => requestJson<OnboardingState>(`/api/workspaces/${workspaceId}/onboarding`),
+  completeOnboarding: (workspaceId: string) =>
+    postJson<OnboardingState>(`/api/workspaces/${workspaceId}/onboarding/complete`, {}),
+  dismissChecklist: (workspaceId: string) =>
+    postJson<OnboardingState>(`/api/workspaces/${workspaceId}/onboarding/dismiss`, {}),
+  markWelcomed: (workspaceId: string) =>
+    postJson<OnboardingState>(`/api/workspaces/${workspaceId}/onboarding/welcome`, {}),
+  removeSampleProject: (workspaceId: string) =>
+    deleteJson<OnboardingState>(`/api/workspaces/${workspaceId}/sample-project`),
   systemUpdate: () => requestJson<SystemUpdateOverview>("/api/system/update"),
   checkSystemUpdate: () => postJson<SystemUpdateOverview>("/api/system/update/check", {}),
   requestSystemUpdate: (tag: string) => postJson<SystemUpdateOverview>("/api/system/update", { tag }),

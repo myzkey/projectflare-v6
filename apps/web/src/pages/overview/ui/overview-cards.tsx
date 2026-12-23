@@ -1,4 +1,5 @@
 import {
+  IconButton,
   AvatarGroup,
   Button,
   EmptyState,
@@ -20,7 +21,8 @@ import {
   Text,
   useScreenSize,
 } from "@projectflare/ui";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Settings } from "lucide-react";
+import { editProjectNs } from "@/features/edit-project";
 import { DueDate, useTaskClassifier } from "@/entities/task";
 import type { Project, Task } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
@@ -75,6 +77,13 @@ export function MilestonesCard(props: {
                 meta={when(milestone.due)}
                 progress={share}
                 color={share === 100 ? "var(--color-done)" : color}
+                label={t("openMilestoneTasks")}
+                onClick={() =>
+                  navigate(
+                    { view: "tasks", projectId, taskId: null },
+                    { search: `?milestone=${encodeURIComponent(milestone.id)}` },
+                  )
+                }
               />
             );
           })}
@@ -163,11 +172,28 @@ export function MemberLoadCard({ load }: { load: MemberLoad[] }) {
   );
 }
 
-/** What the project is: its description, period and members. */
+/**
+ * What the project is: its description, period and members. The gear at the top opens the project's settings:
+ * its admins change it there, everyone sees its members.
+ */
 export function AboutCard({ project, memberNames }: { project: Project | null; memberNames: string[] }) {
   const { t, locale } = useAppTranslation(overviewNs);
+  const { t: editT } = useAppTranslation(editProjectNs);
   return (
-    <Panel title={t("about")}>
+    <Panel
+      title={t("about")}
+      actions={
+        project ? (
+          <IconButton
+            variant="ghost"
+            size="sm"
+            label={editT("edit")}
+            icon={<Settings />}
+            onClick={() => navigate({ view: "projectSettings", projectId: project.id, taskId: null })}
+          />
+        ) : undefined
+      }
+    >
       <Text as="p" tone="muted" preserveLines={true}>
         {project?.description || t("noDescription")}
       </Text>

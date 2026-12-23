@@ -26,6 +26,12 @@ export type SplitLayoutProps = {
    * and the aside follows it, before the rest of the main content (sideBySideFrom "lg" only).
    */
   lead?: ReactNode;
+  /**
+   * A bar across the whole page along the bottom of the screen, staying there while the page scrolls (e.g. a task's
+   * comment box): one can write while reading, and at the bottom of the screen under a short page too. On phones it
+   * rests at the end of the page, as a card.
+   */
+  footer?: ReactNode;
 };
 
 export function SplitLayout({
@@ -35,9 +41,10 @@ export function SplitLayout({
   stickyAside = false,
   pairAside = false,
   lead,
+  footer,
 }: SplitLayoutProps) {
   const withLead = lead !== undefined && sideBySideFrom === "lg";
-  return (
+  const grid = (
     <div
       className={cn(
         "grid grid-cols-[minmax(0,1fr)] items-start gap-4",
@@ -67,6 +74,20 @@ export function SplitLayout({
         )}
       >
         {aside}
+      </div>
+    </div>
+  );
+  if (!footer) return grid;
+  // The page fills the screen at least, so the bar sits at its bottom even under a short page, and stays there
+  // while a long one scrolls. It reaches over the page's side and bottom padding (the app shell's main: px-6, pb-6);
+  // its background goes on to the edges of the content area, which a page wider than its maximum leaves on either
+  // side (the app shell clips it there).
+  return (
+    <div className="flex flex-col gap-4 md:min-h-[calc(100dvh-9.5rem)]">
+      {grid}
+      {/* Phones keep it in its place, as a card: their tab bar holds the bottom of the screen. */}
+      <div className="z-10 mt-auto min-w-0 rounded-[10px] border border-line bg-surface px-4 py-3 md:sticky md:bottom-0 md:-mx-6 md:-mb-6 md:rounded-none md:border-0 md:bg-transparent md:px-6 md:py-2.5 md:before:absolute md:before:inset-y-0 md:before:-inset-x-[100vw] md:before:-z-10 md:before:border-t md:before:border-line md:before:bg-surface md:before:shadow-[0_-4px_16px_rgb(28_28_26/0.05)]">
+        {footer}
       </div>
     </div>
   );

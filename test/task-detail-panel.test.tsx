@@ -84,6 +84,41 @@ const responses: Record<string, unknown> = {
   "/api/tasks/tsk_1/comments": [
     { id: "cmt_1", task_id: "tsk_1", author_name: "Dev", body: "Looks good", created_at: "2026-06-12T10:00:00.000Z" },
   ],
+  // Comments and changes together, newest first.
+  "/api/tasks/tsk_1/timeline": [
+    {
+      kind: "comment",
+      at: "2026-06-12T10:00:00.000Z",
+      comment: {
+        id: "cmt_1",
+        task_id: "tsk_1",
+        author_user_id: "usr_2",
+        author_name: "Dev",
+        body: "Looks good",
+        created_at: "2026-06-12 10:00:00",
+        updated_at: "2026-06-12 10:00:00",
+      },
+    },
+    {
+      kind: "event",
+      at: "2026-06-12T09:59:00.000Z",
+      event: {
+        id: "evt_1",
+        task_id: "tsk_1",
+        project_id: "prj_1",
+        field: "status",
+        old_value: "todo",
+        new_value: "done",
+        actor_user_id: "usr_1",
+        actor_name: "Dev",
+        actor_type: "user",
+        source: "ui",
+        operation_id: "op_1",
+        automation_depth: 0,
+        occurred_at: "2026-06-12T09:59:00.000Z",
+      },
+    },
+  ],
 };
 
 let overrides: Record<string, unknown> = {};
@@ -104,6 +139,14 @@ describe("task list, board and detail panel", () => {
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const path = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
         const url = (path.startsWith("http") ? new URL(path).pathname : path).split("?")[0];
+        // An upload: the stored file, with its Markdown.
+        if (init?.body instanceof FormData) {
+          const file = init.body.get("file") as File;
+          return new Response(
+            JSON.stringify({ id: "att_1", file_name: file.name, markdown: `![${file.name}](/files/att_1)` }),
+            { headers: { "content-type": "application/json" } },
+          );
+        }
         if (init?.method === "PATCH" || init?.method === "POST") {
           const body = JSON.parse(String(init.body ?? "{}"));
           return new Response(JSON.stringify({ id: url.split("/").pop(), ...body }), {
@@ -123,6 +166,151 @@ describe("task list, board and detail panel", () => {
     window.history.replaceState(null, "", "/");
     vi.unstubAllGlobals();
     localStorage.clear();
+  });
+
+  it("lets the author edit their own comment in place, and marks an edited one", async () => {
+    overrides = {
+      "/api/tasks/tsk_1/timeline": [
+        {
+          kind: "comment",
+          at: "2026-06-12T10:00:00.000Z",
+          comment: {
+            id: "cmt_mine",
+            task_id: "tsk_1",
+            author_user_id: "usr_1",
+            author_name: "Local User",
+            body: "Mine",
+            created_at: "2026-06-12 10:00:00",
+            updated_at: "2026-06-12T10:05:00.000Z",
+          },
+        },
+        {
+          kind: "comment",
+          at: "2026-06-12T09:00:00.000Z",
+          comment: {
+            id: "cmt_theirs",
+            task_id: "tsk_1",
+            author_user_id: "usr_2",
+            author_name: "Dev",
+            body: "Theirs",
+            created_at: "2026-06-12 09:00:00",
+            updated_at: "2026-06-12 09:00:00",
+          },
+        },
+      ],
+    };
+    window.history.replaceState(null, "", "/projects/mvp/tasks/PF-1");
+    render(<App />);
+
+    const activity = await screen.findByRole("region", { name: "Activity" });
+    await within(activity).findByText("Mine");
+    // Oldest first: theirs, then mine.
+    const [theirs, mine] = within(activity).getAllByRole("article") as [HTMLElement, HTMLElement];
+    // Only their own comment has the edit button; an edited one says so.
+    expect(within(mine).getByText(/edited/)).toBeTruthy();
+    expect(within(theirs).queryByRole("button", { name: "Edit comment" })).toBeNull();
+    expect(within(theirs).queryByText(/edited/)).toBeNull();
+
+    const editForm = () => within(mine).queryByRole("form", { name: "Edit comment" });
+    fireEvent.click(within(mine).getByRole("button", { name: "Edit comment" }));
+    // Saving the text unchanged sends nothing and shows the comment again.
+    fireEvent.click(within(editForm() as HTMLElement).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(editForm()).toBeNull());
+    expect(requests("PATCH", "/api/tasks/tsk_1/comments/cmt_mine")).toEqual([]);
+
+    fireEvent.click(within(mine).getByRole("button", { name: "Edit comment" }));
+    // The editor loads on demand; its text is in a hidden field of the form.
+    const field = await waitFor(() => {
+      const input = editForm()?.querySelector<HTMLInputElement>('input[name="comment-cmt_mine"]');
+      if (!input) throw new Error("editor not loaded");
+      return input;
+    });
+    field.value = "Mine, corrected";
+    fireEvent.submit(editForm() as HTMLElement);
+    await waitFor(() =>
+      expect(requests("PATCH", "/api/tasks/tsk_1/comments/cmt_mine")).toEqual([{ body: "Mine, corrected" }]),
+    );
+    await waitFor(() => expect(editForm()).toBeNull());
+  });
+
+  it("opens an image of a comment larger over the page, and closes it again", async () => {
+    overrides = {
+      "/api/tasks/tsk_1/timeline": [
+        {
+          kind: "comment",
+          at: "2026-06-12T10:00:00.000Z",
+          comment: {
+            id: "cmt_2",
+            task_id: "tsk_1",
+            author_name: "Dev",
+            body: "Here:\n\n![screen.png](/api/attachments/att_9/content)",
+            created_at: "2026-06-12T10:00:00.000Z",
+          },
+        },
+      ],
+    };
+    window.history.replaceState(null, "", "/projects/mvp/tasks/PF-1");
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Enlarge image: screen.png" }));
+    const viewer = screen.getByRole("dialog", { name: "screen.png" });
+    expect(within(viewer).getByRole("img", { name: "screen.png" }).getAttribute("src")).toBe(
+      "/api/attachments/att_9/content",
+    );
+    expect(within(viewer).getByRole("link", { name: "Open the original in a new tab" }).getAttribute("target")).toBe(
+      "_blank",
+    );
+    // It downloads under its name, and copies to the clipboard as PNG.
+    const download = within(viewer).getByRole("link", { name: "Download image" });
+    expect(download.getAttribute("href")).toBe("/api/attachments/att_9/content");
+    expect(download.getAttribute("download")).toBe("screen.png");
+    const write = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { write }, configurable: true });
+    vi.stubGlobal(
+      "ClipboardItem",
+      class {
+        constructor(readonly items: Record<string, Blob>) {}
+      },
+    );
+    const api = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation(async (input, init) =>
+      String(input) === "/api/attachments/att_9/content"
+        ? new Response("png", { headers: { "content-type": "image/png" } })
+        : (api as typeof fetch)(input, init),
+    );
+    fireEvent.click(within(viewer).getByRole("button", { name: "Copy image" }));
+    expect(await screen.findByText("Image copied")).toBeTruthy();
+    expect(write).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "screen.png" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Enlarge image: screen.png" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "screen.png" })).getAllByRole("button", { name: "Dismiss" })[0],
+    );
+    expect(screen.queryByRole("dialog", { name: "screen.png" })).toBeNull();
+  });
+
+  it("takes an image dropped anywhere on the task's page into its comment box", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/tasks/PF-1");
+    render(<App />);
+
+    const title = await screen.findByRole("heading", { name: "Design React shell" });
+    const image = new File(["png"], "shot.png", { type: "image/png" });
+    const text = new File(["x"], "notes.txt", { type: "text/plain" });
+    const dataTransfer = { types: ["Files"], files: [image, text] };
+    fireEvent.dragEnter(title, { dataTransfer });
+    expect(screen.getByText("Drop to attach to a comment")).toBeTruthy();
+    fireEvent.drop(title, { dataTransfer });
+    expect(screen.queryByText("Drop to attach to a comment")).toBeNull();
+    // Only the image is uploaded, to the task.
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.filter(([, init]) => init?.body instanceof FormData)
+          .map(([url]) => String(url)),
+      ).toEqual(["/api/tasks/tsk_1/attachments"]),
+    );
   });
 
   it("groups the list by status and shows keys and subtask counts", async () => {
@@ -255,6 +443,13 @@ describe("task list, board and detail panel", () => {
         .getAttribute("href"),
     ).toBe("https://github.com/acme/flare/pull/214");
     expect(await within(panel).findByText("Looks good")).toBeTruthy();
+    // Comments and changes share one timeline, oldest first: the change, then the comment written about it.
+    const activity = within(panel).getByRole("list", { name: "Activity" });
+    const entries = within(activity).getAllByRole("listitem");
+    expect(entries.map((entry) => entry.textContent)).toEqual([
+      expect.stringMatching(/Status.*→/),
+      expect.stringContaining("Looks good"),
+    ]);
 
     // Subtasks are a checklist: ticking one moves it into the done status, unticking back to the first open one
     // (reopened, its progress goes back to 0).
@@ -286,7 +481,8 @@ describe("task list, board and detail panel", () => {
     // Escape closes the panel and the list stays.
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(window.location.search).not.toContain("task=");
+    // nuqs writes the URL after the render.
+    await waitFor(() => expect(window.location.search).not.toContain("task="));
   });
 
   it("opens the panel from the board and goes on to the task's own page", async () => {
@@ -294,11 +490,26 @@ describe("task list, board and detail panel", () => {
     render(<App />);
 
     const panel = await screen.findByRole("dialog", { name: "Design React shell" });
-    expect(within(panel).getByRole("region", { name: "Comments" })).toBeTruthy();
+    expect(within(panel).getByRole("region", { name: "Activity" })).toBeTruthy();
     fireEvent.click(within(panel).getByRole("button", { name: "Open page" }));
-    await waitFor(() => expect(window.location.pathname).toBe("/projects/mvp/tasks/tsk_1"));
+    // The task's own page, named by its key.
+    await waitFor(() => expect(window.location.pathname).toBe("/projects/mvp/tasks/PF-1"));
     expect(await screen.findByRole("button", { name: "Back to tasks" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Subtasks" })).toBeTruthy();
+    // The key sits above the title, with a button that copies it alone.
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    fireEvent.click(await screen.findByRole("button", { name: "Copy PF-1" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("PF-1"));
+    // A link with the key, in any case, opens the task once its key is known; one with the id moves to the key.
+    cleanup();
+    window.history.replaceState(null, "", "/projects/mvp/tasks/pf-1");
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Design React shell" })).toBeTruthy();
+    cleanup();
+    window.history.replaceState(null, "", "/projects/mvp/tasks/tsk_1");
+    render(<App />);
+    await waitFor(() => expect(window.location.pathname).toBe("/projects/mvp/tasks/PF-1"));
   });
 
   it("offers the list's search, filters, sort and grouping in sheets on phones", async () => {
