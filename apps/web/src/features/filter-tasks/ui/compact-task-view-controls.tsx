@@ -23,6 +23,8 @@ export type CompactTaskViewControlsProps = {
   query: string;
   onQueryChange(query: string): void;
   filter: TaskFilter;
+  /** The filter the list starts on: not counted as one chosen, and what "reset" goes back to. */
+  defaultFilter?: TaskFilter;
   counts: Record<TaskFilter, number>;
   onFilterChange(filter: TaskFilter): void;
   /** The tasks whose assignees can be chosen. */
@@ -49,7 +51,9 @@ export function CompactTaskViewControls(props: CompactTaskViewControlsProps) {
   const { t: taskT } = useAppTranslation(taskNs);
   const [open, setOpen] = useState<SheetKind | null>(null);
   const close = () => setOpen(null);
-  const active = Number(props.filter !== "all") + Number(props.assignee !== "all") + Number(props.milestone !== "all");
+  const defaultFilter = props.defaultFilter ?? "all";
+  const active =
+    Number(props.filter !== defaultFilter) + Number(props.assignee !== "all") + Number(props.milestone !== "all");
   const milestones = taskMilestones(props.tasks);
   const knownMilestone = ["all", "none", ...milestones.map((milestone) => milestone.id)].includes(props.milestone);
   const people = taskAssignees(props.tasks);
@@ -97,7 +101,7 @@ export function CompactTaskViewControls(props: CompactTaskViewControlsProps) {
           active > 0 && (
             <TextButton
               onClick={() => {
-                props.onFilterChange("all");
+                props.onFilterChange(defaultFilter);
                 props.onAssigneeChange("all");
                 props.onMilestoneChange("all");
               }}

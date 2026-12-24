@@ -1,4 +1,4 @@
-import { Button, Checklist, ChecklistItem, Input, MiniProgress, Section, Stack, Text } from "@projectflare/ui";
+import { Button, Checklist, Input, ProgressRing, Section, Text } from "@projectflare/ui";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { usePermissions } from "@/entities/project";
@@ -8,12 +8,31 @@ import type { Task } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
 import { taskDetailNs } from "../i18n";
+import { TaskRow } from "./task-row";
+
+/** How deep subtasks may go: a task, its subtasks and theirs (the server refuses a fourth level). */
+const depthLimit = 3;
+
+/** Whether a task can have subtasks: it is not already at the third level. */
+export function canHaveSubtasks(task: Task, tasks: readonly Task[]) {
+  let depth = 1;
+  for (let id = task.parent_task_id; id && depth <= depthLimit; depth += 1)
+    id = tasks.find((candidate) => candidate.id === id)?.parent_task_id ?? null;
+  return depth < depthLimit;
+}
 
 /**
  * A task's children as a checklist: ticking one moves it into a done status (and back). Editors add a subtask by
- * typing its title; Enter saves it and leaves the field open for the next one, Escape closes it.
+ * typing its title; Enter saves it and leaves the field open for the next one, Escape closes it. Without subtasks
+ * the section shows only while one is being added (`adding`).
  */
-export function TaskSubtasks({ task, onOpenTask }: { task: Task; onOpenTask(id: string): void }) {
+export function TaskSubtasks(props: {
+  task: Task;
+  onOpenTask(id: string): void;
+  adding: boolean;
+  onAddingChange(adding: boolean): void;
+}) {
+  const { task, onOpenTask, adding } = props;
   const { t } = useAppTranslation(taskDetailNs);
   const { t: taskT } = useAppTranslation(taskNs);
   const { tasks } = useTasks(task.project_id);
@@ -21,11 +40,12 @@ export function TaskSubtasks({ task, onOpenTask }: { task: Task; onOpenTask(id: 
   const updateTask = useUpdateTask(task.project_id);
   const saveTask = useSaveTask(task.project_id);
   const { canEdit } = usePermissions(task.project_id);
-  const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
   const children = tasks.filter((candidate) => candidate.parent_task_id === task.id);
   const done = children.filter((child) => isDoneStatus(child, statuses)).length;
   const firstOpen = statuses.find((status) => !status.is_done && !status.is_archived);
+  const canAdd = canEdit && canHaveSubtasks(task, tasks);
+  if (!children.length && !adding) return null;
 
   const add = () => {
     const value = title.trim();
@@ -47,75 +67,81 @@ export function TaskSubtasks({ task, onOpenTask }: { task: Task; onOpenTask(id: 
 
   return (
     <Section
+      ruled={true}
       title={taskT("subtasks")}
-      meta={children.length > 0 && <Text size="xs" tone="muted" numeric={true}>{`${done} / ${children.length}`}</Text>}
+      note={
+        children.length > 0 && (
+          <>
+            <ProgressRing value={(done / children.length) * 100} />
+            {t("subtasksProgress", { done, total: children.length })}
+          </>
+        )
+      }
+      meta={
+        canAdd &&
+        !adding && (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Plus />}
+            aria-label={t("addSubtask")}
+            onClick={() => props.onAddingChange(true)}
+          >
+            {t("add")}
+          </Button>
+        )
+      }
     >
-      <Stack gap="xs">
-        {children.length > 0 && (
-          <MiniProgress
-            value={(done / children.length) * 100}
-            label={t("subtasksDone", { done, total: children.length })}
-          />
-        )}
-        {children.length ? (
-          <Checklist label={taskT("subtasks")}>
-            {children.map((child) => {
-              const checked = isDoneStatus(child, statuses);
-              return (
-                <ChecklistItem
-                  key={child.id}
-                  title={child.title}
-                  checked={checked}
-                  disabled={!canEdit}
-                  checkLabel={child.title}
-                  onOpen={() => onOpenTask(child.id)}
-                  onCheckedChange={(next) => {
-                    const patch = doneToggle(child, statuses, next);
-                    if (patch) updateTask.mutate({ task: child, patch });
-                  }}
-                />
-              );
-            })}
-          </Checklist>
-        ) : (
-          <Text size="sm" tone="muted">
-            {t("noSubtasks")}
-          </Text>
-        )}
-        {canEdit &&
-          (adding ? (
-            <Input
-              // Opened on purpose by the button just pressed, so focus follows.
-              // oxlint-disable-next-line jsx-a11y/no-autofocus
-              autoFocus={true}
-              aria-label={t("subtaskTitle")}
-              placeholder={t("subtaskTitle")}
-              value={title}
-              onChange={(event) => setTitle(event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing) return;
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  add();
-                } else if (event.key === "Escape") {
-                  // Closes the field, not the panel around it.
-                  event.preventDefault();
-                  setAdding(false);
-                  setTitle("");
-                }
-              }}
-              onBlur={() => {
-                if (!title.trim()) setAdding(false);
+      {children.length > 0 && (
+        <Checklist label={taskT("subtasks")}>
+          {children.map((child) => (
+            <TaskRow
+              key={child.id}
+              task={child}
+              onOpenTask={onOpenTask}
+              check={{
+                checked: isDoneStatus(child, statuses),
+                disabled: !canEdit,
+                onChange: (next) => {
+                  const patch = doneToggle(child, statuses, next);
+                  if (patch) updateTask.mutate({ task: child, patch });
+                },
               }}
             />
-          ) : (
-            <div>
-              <Button variant="ghost" size="sm" icon={<Plus />} onClick={() => setAdding(true)}>
-                {t("addSubtask")}
-              </Button>
-            </div>
           ))}
-      </Stack>
+        </Checklist>
+      )}
+      {canAdd && adding && (
+        <Input
+          // Opened on purpose by the button just pressed, so focus follows.
+          // oxlint-disable-next-line jsx-a11y/no-autofocus
+          autoFocus={true}
+          aria-label={t("subtaskTitle")}
+          placeholder={t("subtaskTitle")}
+          value={title}
+          onChange={(event) => setTitle(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return;
+            if (event.key === "Enter") {
+              event.preventDefault();
+              add();
+            } else if (event.key === "Escape") {
+              // Closes the field, not the panel around it.
+              event.preventDefault();
+              props.onAddingChange(false);
+              setTitle("");
+            }
+          }}
+          onBlur={() => {
+            if (!title.trim()) props.onAddingChange(false);
+          }}
+        />
+      )}
+      {canEdit && !canAdd && children.length > 0 && (
+        <Text size="sm" tone="muted">
+          {t("subtaskLimit")}
+        </Text>
+      )}
     </Section>
   );
 }

@@ -20,5 +20,12 @@ export type PageColumnProps = {
  * its blocks stacked 16px apart.
  */
 export function PageColumn({ children, width = "form" }: PageColumnProps) {
-  return <div className={cn("grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-4", widthClass[width])}>{children}</div>;
+  return (
+    // A tab bar in it takes the column's own gap, not its margin as well.
+    <div
+      className={cn("grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-4 [&>[data-tab-bar]]:mb-0", widthClass[width])}
+    >
+      {children}
+    </div>
+  );
 }

@@ -15,7 +15,8 @@ import { LayoutDashboard } from "lucide-react";
 import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { useProjectMembers } from "@/entities/member";
 import { notificationNs } from "@/entities/notification";
-import { useProjectLook, useProjects } from "@/entities/project";
+import { useMilestones } from "@/entities/task";
+import { usePermissions, useProjectLook, useProjects } from "@/entities/project";
 import { useStatusLabel, useTaskClassifier, useTaskStatuses, useTasks } from "@/entities/task";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { usePersonalSetting } from "@/shared/lib";
@@ -60,7 +61,17 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
   const lookOf = useProjectLook();
   const color = projectId ? lookOf(projectId).color : "var(--color-fg-muted)";
 
-  const milestones = useMemo(() => milestoneProgress(tasks), [tasks]);
+  const { milestones: planned } = useMilestones(projectId);
+  const { canEdit } = usePermissions(projectId);
+  // Those with tasks, and those set with a date but no tasks yet, by date.
+  const milestones = useMemo(() => {
+    const withTasks = milestoneProgress(tasks);
+    const known = new Set(withTasks.map((milestone) => milestone.id));
+    const empty = planned
+      .filter((milestone) => milestone.due_on && !known.has(milestone.id))
+      .map((milestone) => ({ id: milestone.id, name: milestone.name, due: milestone.due_on ?? "", done: 0, total: 0 }));
+    return [...withTasks, ...empty].sort((a, b) => a.due.localeCompare(b.due));
+  }, [tasks, planned]);
   const load = useMemo(
     () => memberLoad(tasks, classifier.matches.open, classifier.matches.overdue),
     [tasks, classifier],
@@ -109,12 +120,12 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
   const cards: Record<OverviewSection, { label: string; content: ReactNode }> = {
     milestones: {
       label: t("milestones"),
-      // Without milestones the card shows only while editing, so it can still be arranged.
+      // Without milestones it says so, and leads those who may plan to where milestones are set.
       content: isPending ? (
         loadingPanel(t("milestones"), 2)
-      ) : milestones.length || editing ? (
-        <MilestonesCard projectId={projectId} milestones={milestones} color={color} today={today} />
-      ) : null,
+      ) : (
+        <MilestonesCard projectId={projectId} milestones={milestones} color={color} today={today} canPlan={canEdit} />
+      ),
     },
     byStatus: {
       label: t("byStatus"),

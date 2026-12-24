@@ -124,6 +124,86 @@ describe.each(testDialects)("wiki revisions on %s", (dialect) => {
       expect((await api("GET", `/api/wiki/${pageId}/revisions`)).body).toHaveLength(1);
     });
 
+    it("moves pages under others and back to the top, without a revision, and refuses loops", async () => {
+      const guide = await createPage();
+      const setup = (await api("POST", "/api/projects/prj_a/wiki", { title: "Setup", parentPageId: guide })).body.id;
+      const deep = (await api("POST", "/api/projects/prj_a/wiki", { title: "Deep", parentPageId: setup })).body.id;
+      const other = (await api("POST", "/api/projects/prj_a/wiki", { title: "Other" })).body.id;
+      const parentOf = async (id: string) =>
+        ((await db.get("SELECT parent_page_id FROM wiki_pages WHERE id = ?", id)) as any).parent_page_id;
+
+      // Under another page, then to the top; pages under it go with it.
+      expect((await api("PATCH", `/api/wiki/${setup}/parent`, { parentPageId: other })).body.parentPageId).toBe(other);
+      expect(await parentOf(setup)).toBe(other);
+      expect(await parentOf(deep)).toBe(setup);
+      expect((await api("PATCH", `/api/wiki/${setup}/parent`, { parentPageId: null })).status).toBe(200);
+      expect(await parentOf(setup)).toBe(null);
+      expect((await api("GET", `/api/wiki/${setup}/revisions`)).body).toHaveLength(1);
+
+      // Not under itself, nor under a page below it, nor under a page of another project.
+      const loop = await api("PATCH", `/api/wiki/${setup}/parent`, { parentPageId: deep });
+      expect(loop).toMatchObject({ status: 400, body: { error: "wiki_parent_loop" } });
+      expect((await api("PATCH", `/api/wiki/${setup}/parent`, { parentPageId: setup })).body.error).toBe(
+        "wiki_parent_loop",
+      );
+      await db.exec("INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_b', 'ws_demo', 'B', 'b')");
+      const elsewhere = (await api("POST", "/api/projects/prj_b/wiki", { title: "Elsewhere" })).body.id;
+      expect((await api("PATCH", `/api/wiki/${setup}/parent`, { parentPageId: elsewhere })).body.error).toBe(
+        "wiki_parent_not_found",
+      );
+      expect((await api("POST", "/api/projects/prj_a/wiki", { title: "Stray", parentPageId: elsewhere })).status).toBe(
+        400,
+      );
+      expect(await parentOf(setup)).toBe(null);
+    });
+
+    it("moves a page from the editor: a parent alone makes no revision, an empty one puts it at the top", async () => {
+      const guide = await createPage();
+      const page = (await api("POST", "/api/projects/prj_a/wiki", { title: "Setup", bodyMarkdown: "s" })).body.id;
+      const moved = await api("PATCH", `/api/wiki/${page}`, {
+        title: "Setup",
+        bodyMarkdown: "s",
+        parent_page_id: guide,
+        expectedRevision: 1,
+      });
+      expect(moved.body).toMatchObject({ parentPageId: guide, revision: 1 });
+      const top = await api("PATCH", `/api/wiki/${page}`, {
+        bodyMarkdown: "s2",
+        parent_page_id: "",
+        expectedRevision: 1,
+      });
+      expect(top.body).toMatchObject({ parentPageId: null, revision: 2 });
+      // A save that leaves the parent out keeps it where it is.
+      await api("PATCH", `/api/wiki/${page}/parent`, { parentPageId: guide });
+      expect((await api("PATCH", `/api/wiki/${page}`, { bodyMarkdown: "s3" })).body.parentPageId).toBe(guide);
+    });
+
+    it("keeps pages in the order they were put in, among the pages under the same parent", async () => {
+      const add = async (title: string) => (await api("POST", "/api/projects/prj_a/wiki", { title })).body.id;
+      const a = await add("A");
+      const b = await add("B");
+      const c = await add("C");
+      const order = async () =>
+        ((await api("GET", "/api/projects/prj_a/wiki")).body as Array<{ id: string; parentPageId: string | null }>)
+          .filter((page) => page.parentPageId === null)
+          .map((page) => page.id);
+      // New pages go at the end, whatever was edited last.
+      await api("PATCH", `/api/wiki/${a}`, { bodyMarkdown: "edited" });
+      expect(await order()).toEqual([a, b, c]);
+
+      // C before A; then A to the end.
+      await api("PATCH", `/api/wiki/${c}/parent`, { parentPageId: null, beforePageId: a });
+      expect(await order()).toEqual([c, a, b]);
+      await api("PATCH", `/api/wiki/${a}/parent`, { parentPageId: null });
+      expect(await order()).toEqual([c, b, a]);
+
+      // Before a page under another parent: refused.
+      const child = (await api("POST", "/api/projects/prj_a/wiki", { title: "Child", parentPageId: b })).body.id;
+      const refused = await api("PATCH", `/api/wiki/${a}/parent`, { parentPageId: null, beforePageId: child });
+      expect(refused).toMatchObject({ status: 400, body: { error: "wiki_before_page_not_sibling" } });
+      expect(await order()).toEqual([c, b, a]);
+    });
+
     it("keeps working for clients that do not send expectedRevision", async () => {
       const pageId = await createPage();
       expect((await api("PATCH", `/api/wiki/${pageId}`, { bodyMarkdown: "legacy" })).body.revision).toBe(2);

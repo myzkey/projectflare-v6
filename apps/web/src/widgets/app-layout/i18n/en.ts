@@ -10,8 +10,6 @@ export const layoutEn = {
   searchProjects: "Search projects",
   noMatchingProjects: "No matching projects",
   search: "Search or jump to",
-  behind: "Behind",
-  onTrack: "On track",
   newTask: "New task",
   collapseSidebar: "Collapse sidebar",
   expandSidebar: "Expand sidebar",

@@ -7,7 +7,7 @@ export const ganttJa = {
     month: "月",
   },
   today: "今日",
-  fitAll: "全体を表示",
+  fitAll: "全期間に合わせる",
   fitAllHint: "期間のあるタスクがすべて収まる表示単位に切り替えます",
   showToday: "今日を表示",
   showUndated: "期間未設定も表示",

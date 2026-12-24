@@ -30,17 +30,109 @@ const widthClass = {
  * the primary cell (a checkbox first, then the title) on the first line, the other cells side by side on the
  * second, without the column headings. Cells choose whether they show there (`card`).
  */
-export function Table({ children, label, cards = false }: { children: ReactNode; label?: string; cards?: boolean }) {
+export function Table({
+  children,
+  label,
+  cards = false,
+  wide = false,
+  firstColumnWidth = null,
+}: {
+  children: ReactNode;
+  label?: string;
+  cards?: boolean;
+  /** Many columns: the table keeps a width that leaves the title room, and scrolls sideways when it does not fit. */
+  wide?: boolean;
+  /**
+   * The first column's width in pixels, as its heading's `resize` handle set it; null leaves it the room the other
+   * columns leave. Applies where the table is a table (not cards).
+   */
+  firstColumnWidth?: number | null;
+}) {
   return (
     <CardsContext.Provider value={cards}>
       <div className="@container">
         <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-          <table aria-label={label} className="w-full border-collapse text-base @xl:min-w-[560px]">
+          <table
+            aria-label={label}
+            style={firstColumnWidth ? ({ "--first-col-w": `${firstColumnWidth}px` } as CSSProperties) : undefined}
+            className={cn(
+              "w-full border-collapse text-base",
+              wide
+                ? // The first column (the title) stays in view while the others scroll under it.
+                  "@xl:min-w-[960px] @xl:[&_tr>:first-child]:sticky @xl:[&_tr>:first-child]:start-0 @xl:[&_tr>:first-child]:z-1 @xl:[&_tr>:first-child]:shadow-[1px_0_0_var(--color-line)] @xl:[&_td:first-child]:bg-inherit @xl:[&_th:first-child]:bg-bg"
+                : "@xl:min-w-[560px]",
+              // A width set by dragging (or while dragging): the first column keeps exactly it.
+              "@xl:[&_tr>:first-child]:w-[var(--first-col-w,100%)]! @xl:[&_tr>:first-child]:max-w-[var(--first-col-w,0px)]! @xl:[&_tr>:first-child]:min-w-[var(--first-col-w,0px)]!",
+            )}
+          >
             {children}
           </table>
         </div>
       </div>
     </CardsContext.Provider>
+  );
+}
+
+/** The edge of a heading that drags its column wider or narrower (live, then kept on release). */
+function ResizeHandle(props: {
+  label: string;
+  width: number | null;
+  min?: number;
+  max?: number;
+  onResize(width: number | null): void;
+}) {
+  const min = props.min ?? 160;
+  const max = props.max ?? 800;
+  const clamp = (width: number) => Math.round(Math.min(Math.max(width, min), max));
+  const cellWidth = (handle: HTMLElement) => handle.parentElement?.getBoundingClientRect().width ?? min;
+  return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex, jsx-a11y/no-noninteractive-element-interactions -- a focusable separator is the ARIA pattern for a resize handle.
+    <span
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an <hr> cannot be focused or dragged.
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={props.label}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={props.width ?? undefined}
+      tabIndex={0}
+      title={props.label}
+      className="absolute inset-y-0 -end-1.5 z-2 hidden w-3 cursor-col-resize touch-none select-none outline-none after:absolute after:inset-y-1.5 after:start-1/2 after:w-0.5 after:-translate-x-1/2 after:rounded-full after:bg-line-strong after:opacity-0 after:transition-opacity hover:after:opacity-100 focus-visible:after:bg-accent focus-visible:after:opacity-100 @xl:block"
+      onPointerDown={(event) => {
+        const handle = event.currentTarget;
+        const table = handle.closest("table");
+        const startX = event.clientX;
+        const startWidth = cellWidth(handle);
+        // In right-to-left pages the end edge is on the left.
+        const sign = getComputedStyle(handle).direction === "rtl" ? -1 : 1;
+        let width = startWidth;
+        handle.setPointerCapture?.(event.pointerId);
+        const move = (moved: PointerEvent) => {
+          width = clamp(startWidth + (moved.clientX - startX) * sign);
+          table?.style.setProperty("--first-col-w", `${width}px`);
+        };
+        const up = () => {
+          handle.removeEventListener("pointermove", move);
+          handle.removeEventListener("pointerup", up);
+          handle.removeEventListener("pointercancel", up);
+          if (width !== startWidth) props.onResize(width);
+        };
+        handle.addEventListener("pointermove", move);
+        handle.addEventListener("pointerup", up);
+        handle.addEventListener("pointercancel", up);
+        event.preventDefault();
+      }}
+      onDoubleClick={(event) => {
+        event.currentTarget.closest("table")?.style.removeProperty("--first-col-w");
+        props.onResize(null);
+      }}
+      onKeyDown={(event) => {
+        const step = event.key === "ArrowRight" ? 16 : event.key === "ArrowLeft" ? -16 : 0;
+        if (!step) return;
+        event.preventDefault();
+        props.onResize(clamp((props.width ?? cellWidth(event.currentTarget)) + step));
+      }}
+    />
   );
 }
 
@@ -67,6 +159,11 @@ export function TableHeaderCell(props: {
   sort?: { direction: "ascending" | "descending" | null; label: string; onSort(): void };
   /** Before the heading, e.g. a checkbox that picks every row. */
   leading?: ReactNode;
+  /**
+   * A handle on the heading's end edge that changes the column's width (the first column's: see <Table
+   * firstColumnWidth>): dragged, or with the arrow keys when focused; a double click goes back to the room left.
+   */
+  resize?: { label: string; width: number | null; min?: number; max?: number; onResize(width: number | null): void };
 }) {
   const sort = props.sort;
   const SortIcon =
@@ -76,6 +173,7 @@ export function TableHeaderCell(props: {
       aria-sort={sort?.direction ?? undefined}
       className={cn(
         "h-8 border-b border-line-soft px-3 text-start text-sm font-medium whitespace-nowrap text-fg-subtle",
+        props.resize && "relative",
         props.primary && "ps-4",
         props.width && widthClass[props.width],
         props.hideWhenNarrow && hideClass[props.hideWhenNarrow],
@@ -83,6 +181,7 @@ export function TableHeaderCell(props: {
       )}
     >
       {props.leading && <span className="me-2.5 inline-flex align-middle">{props.leading}</span>}
+      {props.resize && <ResizeHandle {...props.resize} />}
       {sort ? (
         <button
           type="button"
@@ -98,7 +197,7 @@ export function TableHeaderCell(props: {
           <SortIcon
             aria-hidden
             size={13}
-            className={cn("shrink-0", !sort.direction && "opacity-0 group-hover/sort:opacity-60")}
+            className={cn("shrink-0", !sort.direction && "opacity-30 group-hover/sort:opacity-70")}
           />
         </button>
       ) : (
@@ -126,6 +225,8 @@ export function TableRow(props: { children: ReactNode; selected?: boolean; accen
   return (
     <tr
       aria-selected={props.selected}
+      // A click on it opens an item: not a click on "nothing" (see SidePanelLayout's onOutsideClick).
+      data-opens-item={onOpen ? "" : undefined}
       onClick={
         onOpen
           ? (event) => {
@@ -249,9 +350,10 @@ export function RowTitle(props: {
         </button>
       ) : (
         depth > 0 && (
-          <span aria-hidden className="h-5 shrink-0 text-zinc-300">
-            └
-          </span>
+          <span
+            aria-hidden
+            className="-mt-2.5 h-[18px] w-2.5 shrink-0 rounded-es-[4px] border-s-[1.5px] border-b-[1.5px] border-fg-subtle/60"
+          />
         )
       )}
       <button type="button" className="grid min-w-0 flex-1 cursor-pointer gap-1 text-start" onClick={props.onClick}>

@@ -77,6 +77,10 @@ const responses: Record<string, unknown> = {
     },
   ],
   "/api/projects/prj_1/statuses": statuses,
+  "/api/projects/prj_1/categories": [
+    { id: "cat_build", project_id: "prj_1", name: "Build", color: "#2563eb", task_count: 0 },
+    { id: "cat_docs", project_id: "prj_1", name: "Docs", color: "#16a34a", task_count: 0 },
+  ],
   "/api/projects/prj_1/tasks": tasks,
   "/api/projects/prj_1/dependencies": [],
   "/api/projects/prj_1/members": [],
@@ -314,8 +318,8 @@ describe("task list, board and detail panel", () => {
   });
 
   it("groups the list by status and shows keys and subtask counts", async () => {
-    // A plain list by default; grouping by status is chosen.
-    window.history.replaceState(null, "", "/projects/mvp/tasks?group=status");
+    // A plain list of the tasks not done by default; grouping by status and every task are chosen.
+    window.history.replaceState(null, "", "/projects/mvp/tasks?group=status&filter=all");
     render(<App />);
 
     expect(await screen.findByRole("button", { name: /^In Progress/, expanded: true })).toBeTruthy();
@@ -323,6 +327,21 @@ describe("task list, board and detail panel", () => {
     expect(screen.getByText("PF-1")).toBeTruthy();
     // One of the two children is done.
     expect(screen.getByRole("button", { name: "Show 2 subtasks" }).textContent).toContain("1/2");
+  });
+
+  it("starts the list on the tasks not done, and the board on every task", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/tasks");
+    const { unmount } = render(<App />);
+    expect(await screen.findByText("Design React shell")).toBeTruthy();
+    // Its done child is left out until "all" is picked.
+    fireEvent.click(screen.getByRole("button", { name: /^Show \d subtasks?$/ }));
+    expect(await screen.findByText("Wire child tasks")).toBeTruthy();
+    expect(screen.queryByText("Ship it")).toBeNull();
+    unmount();
+
+    window.history.replaceState(null, "", "/projects/mvp/board");
+    render(<App />);
+    expect(await screen.findByText("Ship it")).toBeTruthy();
   });
 
   it("picks tasks with their checkboxes and changes them at once from the bar", async () => {
@@ -496,10 +515,11 @@ describe("task list, board and detail panel", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/projects/mvp/tasks/PF-1"));
     expect(await screen.findByRole("button", { name: "Back to tasks" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Subtasks" })).toBeTruthy();
-    // The key sits above the title, with a button that copies it alone.
+    // The key sits in the line above the surface; the ⋯ menu copies it alone.
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    fireEvent.click(await screen.findByRole("button", { name: "Copy PF-1" }));
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Copy PF-1" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("PF-1"));
     // A link with the key, in any case, opens the task once its key is known; one with the id moves to the key.
     cleanup();
@@ -565,18 +585,71 @@ describe("task list, board and detail panel", () => {
     expect(screen.queryByRole("dialog", { name: "Move Design React shell" })).toBeNull();
   });
 
-  it("folds the less used properties behind “All properties” on phones", async () => {
+  it("keeps the less used properties behind “Other properties”, summed up in a line and remembered when opened", async () => {
     window.history.replaceState(null, "", "/projects/mvp/tasks?task=tsk_1");
     render(<App />);
 
     const panel = await screen.findByRole("dialog", { name: "Design React shell" });
+    // Status, assignee, due date and priority are tiles; the rest wait behind one row that lists their values.
     const details = within(panel).getByRole("region", { name: "Details" });
-    // Every property is in the document; phones hide the secondary ones until the button is pressed.
-    expect(within(details).getByText("Milestone")).toBeTruthy();
-    const more = within(details).getByRole("button", { name: /^All properties/ });
-    expect(more.textContent).toContain("Milestone");
+    expect(within(details).getByRole("combobox", { name: "Status" })).toBeTruthy();
+    expect(within(details).getByRole("button", { name: "Due" })).toBeTruthy();
+    const more = within(panel).getByRole("button", { name: /^Other properties/ });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(more.textContent).toContain("MVP");
+    expect(more.textContent).toContain("react");
+    expect(within(panel).queryByText("Milestone")).toBeNull();
+
     fireEvent.click(more);
-    expect(within(details).queryByRole("button", { name: /^All properties/ })).toBeNull();
+    expect(within(panel).getByText("Milestone")).toBeTruthy();
+    expect(localStorage.getItem("projectflare.taskDetail.moreProperties")).toBe("true");
+  });
+
+  it("picks the category from the project's categories", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/tasks?task=tsk_1");
+    render(<App />);
+
+    const panel = await screen.findByRole("dialog", { name: "Design React shell" });
+    fireEvent.click(within(panel).getByRole("button", { name: /^Other properties/ }));
+    const category = within(panel).getByRole("combobox", { name: "Category" }) as unknown as HTMLSelectElement;
+    await waitFor(() =>
+      expect([...category.options].map((option) => option.text)).toEqual(["No category", "Build", "Docs"]),
+    );
+    fireEvent.change(category, { target: { value: "cat_docs" } });
+    await waitFor(() =>
+      expect(requests("PATCH", "/api/tasks/tsk_1")).toContainEqual(expect.objectContaining({ categoryId: "cat_docs" })),
+    );
+  });
+
+  it("sets a due date from the calendar: a quick pick, a typed day, or none", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/tasks?task=tsk_1");
+    render(<App />);
+
+    const panel = await screen.findByRole("dialog", { name: "Design React shell" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Due" }));
+    const calendar = screen.getByRole("dialog", { name: "Due" });
+    const typed = within(calendar).getByRole("textbox");
+    fireEvent.change(typed, { target: { value: "2026-12-25" } });
+    fireEvent.keyDown(typed, { key: "Enter" });
+    await waitFor(() => expect(requests("PATCH", "/api/tasks/tsk_1")).toContainEqual({ dueOn: "2026-12-25" }));
+    // Escape closes the calendar, not the panel.
+    fireEvent.click(within(panel).getByRole("button", { name: "Due" }));
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Due" }), { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Due" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Design React shell" })).toBeTruthy();
+  });
+
+  it("puts the empty sections in one line of buttons that open them", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/tasks?task=tsk_4");
+    render(<App />);
+
+    const panel = await screen.findByRole("dialog", { name: "Write docs" });
+    // No subtasks, dependencies or description: no sections saying so, a button for each instead.
+    expect(within(panel).queryByRole("region", { name: "Subtasks" })).toBeNull();
+    expect(within(panel).queryByText("No description")).toBeNull();
+    fireEvent.click(within(panel).getByRole("button", { name: "Subtask" }));
+    const subtasks = within(panel).getByRole("region", { name: "Subtasks" });
+    expect(within(subtasks).getByRole("textbox", { name: "Subtask title" })).toBeTruthy();
   });
 
   it("shows viewers the task without controls that change it", async () => {
@@ -659,6 +732,37 @@ describe("task view helpers", () => {
     const statusOrder = ["todo", "in_progress", "done"];
     expect(ids(sortTasks(list, "status", "en", { statusOrder }))).toEqual(["b", "c", "a"]);
     expect(ids(sortTasks(list, "status", "en", { statusOrder, descending: true }))).toEqual(["a", "c", "b"]);
+  });
+
+  it("sorts by number, start date, creation and last change", () => {
+    const list = [
+      task({
+        id: "a",
+        number: 3,
+        starts_on: null,
+        created_at: "2026-06-01 00:00:00",
+        updated_at: "2026-06-09 00:00:00",
+      }),
+      task({
+        id: "b",
+        number: 1,
+        starts_on: "2026-06-05",
+        created_at: "2026-06-03 00:00:00",
+        updated_at: "2026-06-04 00:00:00",
+      }),
+      task({
+        id: "c",
+        number: 2,
+        starts_on: "2026-06-02",
+        created_at: "2026-06-02 00:00:00",
+        updated_at: "2026-06-05 00:00:00",
+      }),
+    ];
+    const ids = (sorted: Task[]) => sorted.map((item) => item.id);
+    expect(ids(sortTasks(list, "key"))).toEqual(["b", "c", "a"]);
+    expect(ids(sortTasks(list, "starts"))).toEqual(["c", "b", "a"]);
+    expect(ids(sortTasks(list, "created", "en", { descending: true }))).toEqual(["b", "c", "a"]);
+    expect(ids(sortTasks(list, "updated", "en", { descending: true }))).toEqual(["a", "c", "b"]);
   });
 
   it("sorts by due date with undated tasks last, and matches assignees", () => {

@@ -25,6 +25,7 @@ const pageColumns = [
   "created_at",
   "updated_at",
   "revision",
+  "position",
 ] as const;
 
 export function createD1WikiRepository(env: Env): WikiRepository {
@@ -43,6 +44,7 @@ export function createD1WikiRepository(env: Env): WikiRepository {
         .db.selectFrom("wiki_pages")
         .select(pageColumns)
         .where("project_id", "=", projectId)
+        .orderBy("position")
         .orderBy("updated_at", "desc")
         .execute()) as WikiPage[];
     },
@@ -67,6 +69,7 @@ export function createD1WikiRepository(env: Env): WikiRepository {
           body_markdown: page.body_markdown,
           created_by_user_id: page.created_by_user_id,
           updated_by_user_id: page.updated_by_user_id,
+          position: page.position ?? 0,
         }),
         db.insertInto("wiki_revisions").values({
           id: revision.id,
@@ -77,6 +80,18 @@ export function createD1WikiRepository(env: Env): WikiRepository {
           title: page.title,
         }),
       ]);
+    },
+    arrangePages: async (pages) => {
+      if (!hasDatabase(env) || !pages.length) return;
+      const { db, batch } = sql();
+      await batch(
+        pages.map((page) =>
+          db
+            .updateTable("wiki_pages")
+            .set({ parent_page_id: page.parent_page_id, position: page.position })
+            .where("id", "=", page.id),
+        ),
+      );
     },
     updatePage: async (pageId, patch: WikiPageUpdatePatch, revision, baseRevision) => {
       if (!hasDatabase(env)) return true;

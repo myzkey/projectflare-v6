@@ -24,6 +24,9 @@ export type ListRowTitleProps = {
   toggle?: { expanded: boolean; label: string; text: string; onToggle(): void };
 };
 
+/** How far each level of nesting moves a row in, in pixels. */
+const indent = 22;
+
 /**
  * The main cell of a row in a list: an optional checkbox and key, the title as a button (or a link to the item's
  * page, with `href`), and small counts.
@@ -40,11 +43,15 @@ export function ListRowTitle(props: ListRowTitleProps) {
     <span className="max-md:line-clamp-2 max-md:whitespace-normal max-md:[overflow-wrap:anywhere]">{props.title}</span>
   );
   return (
-    <div className="flex min-w-0 items-center gap-2" style={{ paddingInlineStart: depth * 22 }}>
+    <div className="relative flex min-w-0 items-center gap-2" style={{ paddingInlineStart: depth * indent }}>
       {depth > 0 && (
-        <span aria-hidden className="-me-1 shrink-0 text-line-strong">
-          └
-        </span>
+        // A guide from the parent's checkbox (one level up) down to this row, turning towards its own checkbox.
+        // Phones show their cards indented only.
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -top-[19px] bottom-1/2 rounded-es-[5px] border-s-[1.5px] border-b-[1.5px] border-fg-subtle/45 max-md:hidden"
+          style={{ insetInlineStart: (depth - 1) * indent + 7, width: indent - 10 }}
+        />
       )}
       {props.leading}
       {props.href ? (
@@ -72,7 +79,7 @@ export function ListRowTitle(props: ListRowTitleProps) {
           aria-label={props.toggle.label}
           title={props.toggle.label}
           className={cn(
-            "inline-flex h-5 shrink-0 cursor-pointer items-center gap-[3px] rounded px-1 text-xs text-fg-subtle tabular-nums transition hover:bg-todo-bg hover:text-fg max-md:-my-3 max-md:h-tap max-md:bg-clip-content max-md:px-2 max-md:py-3 [&_svg]:size-3",
+            "inline-flex h-5 shrink-0 cursor-pointer items-center gap-[3px] rounded px-1 text-xs text-fg-muted tabular-nums transition hover:bg-todo-bg hover:text-fg max-md:-my-3 max-md:h-tap max-md:bg-clip-content max-md:px-2 max-md:py-3 [&_svg]:size-3",
             props.toggle.expanded && "bg-todo-bg text-fg",
           )}
           onClick={props.toggle.onToggle}

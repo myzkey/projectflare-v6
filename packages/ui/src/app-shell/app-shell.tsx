@@ -95,13 +95,17 @@ export function AppShell({
       <div className="flex min-w-0 flex-col md:overflow-x-clip">
         {header && <div className="border-b border-line bg-surface px-1.5 sm:px-4 md:px-6">{header}</div>}
         <main
+          // What changes from page to page: it alone moves when a page gives way to another (styles.css). It spans
+          // the content area, so a band drawn out to its edges (a toolbar's) moves whole; the page inside keeps to
+          // its maximum width.
+          data-page-content=""
           className={cn(
-            "mx-auto w-full max-w-[1440px] min-w-0 px-4 py-5 sm:px-6",
+            "w-full min-w-0 px-4 py-5 sm:px-6",
             // Clears the tab bar and the phone's home indicator.
             bottomNav && "pb-[calc(var(--spacing-tabbar)+env(safe-area-inset-bottom)+1.5rem)] md:pb-6",
           )}
         >
-          {children}
+          <div className="mx-auto w-full max-w-[1392px] min-w-0">{children}</div>
         </main>
       </div>
 

@@ -8,6 +8,7 @@ import {
   Field,
   Form,
   Inline,
+  ListSkeleton,
   PageColumn,
   Panel,
   PersonList,
@@ -16,9 +17,9 @@ import {
   Stack,
   Text,
 } from "@projectflare/ui";
-import { MailPlus, ShieldCheck, UserMinus, UserPlus, Users } from "lucide-react";
+import { Columns3, MailPlus, ShieldCheck, UserMinus, UserPlus, Users } from "lucide-react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import {
   memberNs,
   projectRoles,
@@ -29,6 +30,10 @@ import {
 } from "@/entities/member";
 import { isWorkspaceAdmin, usePermissions, useProjects, useSession } from "@/entities/project";
 import { EditProjectForm } from "@/features/edit-project";
+import { ExportProjectPanel } from "@/features/export-project";
+import { CategorySettings } from "@/features/manage-categories";
+import { MilestoneSettings } from "@/features/manage-milestones";
+import { StatusSettings, taskStatusesNs } from "@/features/manage-task-statuses";
 import type { ProjectRole } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
@@ -36,15 +41,27 @@ import { navigate } from "@/shared/routing";
 import { ProjectSettingsNav, useProjectSettingsTabs } from "@/widgets/project-settings-nav";
 import { projectMembersNs } from "../i18n";
 
-const tabs = ["general", "members", "roles", "integrations", "plugins"] as const;
-/** ?tab=add: the members, with the dialog that adds people open (also where older links to the add tab lead). */
-const tabParam = parseAsStringLiteral([...tabs, "add"] as const);
+const tabs = [
+  "general",
+  "statuses",
+  "milestones",
+  "categories",
+  "members",
+  "integrations",
+  "plugins",
+  "export",
+] as const;
+/**
+ * ?tab=add: the members, with the dialog that adds people open (also where older links to the add tab lead).
+ * ?tab=roles: the members, where what each role can do is told now (older links to the roles tab).
+ */
+const tabParam = parseAsStringLiteral([...tabs, "add", "roles"] as const);
 
 /**
  * The project's settings (/projects/:slug/settings?tab=), opened from the sidebar or its overview: its name, key,
  * description and period (general), who is in it with which role, its integrations and its plugins. The last two
  * are pages of their own, handed in by the router (a page does not import another). Project admins change them; the other members see who
- * is in the project and what each role can do. Bringing new people into the organization is its admins'
+ * is in the project and what each role can do (under its members). Bringing new people into the organization is its admins'
  * (organization settings).
  */
 export function ProjectSettingsPage(props: { projectId: string; integrations: ReactNode; plugins: ReactNode }) {
@@ -54,11 +71,12 @@ export function ProjectSettingsPage(props: { projectId: string; integrations: Re
   const [tab, setTab] = useQueryState("tab", tabParam);
   // Only project admins change the project: the others start on its members.
   const visibleTabs = useProjectSettingsTabs(projectId);
-  const asked = tab === "add" ? "members" : tab;
+  const asked = tab === "add" || tab === "roles" ? "members" : tab;
   const current =
     asked && visibleTabs.includes(asked) ? asked : visibleTabs.includes("general") ? "general" : "members";
   const toOverview = () => navigate({ view: "overview", projectId, taskId: null });
-
+  const { t: commonT } = useAppTranslation(commonNs);
+  const { t: statusT } = useAppTranslation(taskStatusesNs);
   return (
     <PageColumn width="wide">
       <ProjectSettingsNav projectId={projectId} current={current} />
@@ -67,15 +85,28 @@ export function ProjectSettingsPage(props: { projectId: string; integrations: Re
         <EditProjectForm key={project.id} project={project} onDone={toOverview} />
       )}
       {current === "members" && (
-        <ProjectMembers
-          projectId={projectId}
-          adding={tab === "add"}
-          onAdding={(open) => void setTab(open ? "add" : "members")}
-        />
+        <>
+          <ProjectMembers
+            projectId={projectId}
+            adding={tab === "add"}
+            onAdding={(open) => void setTab(open ? "add" : "members")}
+          />
+          <RoleHelp />
+        </>
       )}
-      {current === "roles" && <RoleHelp />}
-      {current === "integrations" && props.integrations}
-      {current === "plugins" && props.plugins}
+      {current === "statuses" && (
+        <Panel icon={<Columns3 />} title={statusT("title")}>
+          <StatusSettings projectId={projectId} />
+        </Panel>
+      )}
+      {current === "milestones" && <MilestoneSettings projectId={projectId} />}
+      {current === "categories" && <CategorySettings projectId={projectId} />}
+      {/* These two load with the settings; should one still be on its way, only the tab's own area waits for it. */}
+      <Suspense fallback={<ListSkeleton label={commonT("loadingContent")} rows={3} rowHeight="lg" />}>
+        {current === "integrations" && props.integrations}
+        {current === "plugins" && props.plugins}
+      </Suspense>
+      {current === "export" && <ExportProjectPanel projectId={projectId} />}
     </PageColumn>
   );
 }

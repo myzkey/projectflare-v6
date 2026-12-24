@@ -76,6 +76,16 @@ import {
   listProjects,
   listTaskComments,
   listTaskTimeline,
+  projectExportManifest,
+  listMilestones,
+  createMilestone,
+  updateMilestone,
+  deleteMilestone,
+  listTaskCategories,
+  createTaskCategory,
+  updateTaskCategory,
+  deleteTaskCategory,
+  projectExportRows,
   updateTaskComment,
   listTaskDependencies,
   listTasks,
@@ -88,6 +98,7 @@ import {
   updateTask,
   updateTasks,
   updateWikiPage,
+  moveWikiPage,
 } from "./actions";
 import { handleMcpRequest } from "../mcp/mcp-route";
 import { healthResponse } from "./health";
@@ -225,6 +236,30 @@ export const coreRoutes = {
     json(await createTaskDependency(env, params.taskId, await request.json()), 201),
   "GET /api/tasks/:taskId/comments": async ({ request, env, params }) =>
     json(await listTaskComments(env, params.taskId, commentPageFrom(request))),
+  "GET /api/projects/:projectId/milestones": async ({ env, params }) =>
+    json(await listMilestones(env, params.projectId)),
+  "POST /api/projects/:projectId/milestones": async ({ request, env, params }) =>
+    json(await createMilestone(env, params.projectId, await request.json()), 201),
+  "PATCH /api/projects/:projectId/milestones/:milestoneId": async ({ request, env, params }) =>
+    json(await updateMilestone(env, params.projectId, params.milestoneId, await request.json())),
+  "DELETE /api/projects/:projectId/milestones/:milestoneId": async ({ env, params }) => {
+    await deleteMilestone(env, params.projectId, params.milestoneId);
+    return new Response(null, { status: 204 });
+  },
+  "GET /api/projects/:projectId/categories": async ({ env, params }) =>
+    json(await listTaskCategories(env, params.projectId)),
+  "POST /api/projects/:projectId/categories": async ({ request, env, params }) =>
+    json(await createTaskCategory(env, params.projectId, await request.json()), 201),
+  "PATCH /api/projects/:projectId/categories/:categoryId": async ({ request, env, params }) =>
+    json(await updateTaskCategory(env, params.projectId, params.categoryId, await request.json())),
+  "DELETE /api/projects/:projectId/categories/:categoryId": async ({ env, params }) => {
+    await deleteTaskCategory(env, params.projectId, params.categoryId);
+    return new Response(null, { status: 204 });
+  },
+  "GET /api/projects/:projectId/export": async ({ env, params }) =>
+    json(await projectExportManifest(env, params.projectId)),
+  "GET /api/projects/:projectId/export/rows": async ({ env, url, params }) =>
+    json(await projectExportRows(env, params.projectId, url)),
   "GET /api/tasks/:taskId/timeline": async ({ env, url, params }) =>
     json(await listTaskTimeline(env, params.taskId, Number(url.searchParams.get("limit")))),
   "POST /api/tasks/:taskId/comments": async ({ request, env, access, params }) =>
@@ -238,6 +273,8 @@ export const coreRoutes = {
   "GET /api/wiki/:pageId": async ({ env, params }) => json(await getWikiPage(env, params.pageId)),
   "PATCH /api/wiki/:pageId": async ({ request, env, access, params }) =>
     json(await updateWikiPage(env, access.user, params.pageId, await request.json())),
+  "PATCH /api/wiki/:pageId/parent": async ({ request, env, params }) =>
+    json(await moveWikiPage(env, params.pageId, await request.json())),
   "GET /api/wiki/:pageId/revisions": async ({ env, params }) => json(await listWikiRevisions(env, params.pageId)),
   "GET /api/wiki/:pageId/revisions/:revisionId": async ({ env, params }) =>
     json(await getWikiRevision(env, params.pageId, params.revisionId)),

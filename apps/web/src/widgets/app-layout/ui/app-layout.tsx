@@ -2,7 +2,6 @@ import {
   AppShell,
   Avatar,
   AvatarButton,
-  Badge,
   BottomNavItem,
   Brand,
   Button,
@@ -12,7 +11,6 @@ import {
   PageTransition,
   ProjectHeader,
   SearchButton,
-  Skeleton,
   Text,
   UserCard,
 } from "@projectflare/ui";
@@ -87,9 +85,9 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
   usePaletteShortcut(() => setPaletteOpen(true));
   const projectId = project?.id ?? route.projectId;
   const permissions = usePermissions(projectId);
-  // Open tasks across the projects: counts in the sidebar, and whether a project is behind.
+  // Open tasks across the projects: counts in the sidebar.
   const workspaceId = workspace?.id ?? null;
-  const { figures, isPending: figuresPending } = useProjectFigures();
+  const { figures } = useProjectFigures();
   const { tasks: myOpenTasks } = useWorkspaceTasks(workspaceId, { assignee: "me", status: "open" });
   // The bell counts both tabs of the inbox: notifications and announcements.
   const unread = useUnreadNotificationCount(workspaceId) + useAnnouncements(workspaceId).unreadCount;
@@ -115,7 +113,6 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
   const goTo = (view: "myTasks" | "roadmap" | "inbox" | "projects" | "account" | "settings" | "newProject") =>
     navigate({ view, projectId, taskId: null });
   // Unknown until the figures load: a grey pill in its place, never "on track" before anything is counted.
-  const behind = project ? (figures.get(project.id)?.overdue ?? 0) > 0 : false;
 
   const newTaskButton = headerAction === "newTask" && permissions.canEdit && (
     // Phones: only the icon, so the project's name keeps the top bar.
@@ -283,16 +280,6 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
               title={project?.name ?? t("noProject")}
               color={project ? projectLook(project).color : undefined}
               icon={project ? projectLook(project).icon : undefined}
-              badge={
-                project &&
-                (figuresPending ? (
-                  <Skeleton shape="pill" width="sm" />
-                ) : behind ? (
-                  <Badge tone="danger">{t("behind")}</Badge>
-                ) : (
-                  <Badge tone="success">{t("onTrack")}</Badge>
-                ))
-              }
               actions={
                 <>
                   {bell}

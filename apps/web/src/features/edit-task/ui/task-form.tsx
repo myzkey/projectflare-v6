@@ -9,6 +9,7 @@ import {
   PageColumn,
   Panel,
   Select,
+  Stack,
 } from "@projectflare/ui";
 import { ArrowLeft, Pencil, Plus, Save } from "lucide-react";
 import { useQueryState } from "nuqs";
@@ -19,6 +20,7 @@ import {
   priorities,
   taskNs,
   uniqueTaskValues,
+  useCategories,
   useSaveTask,
   useStatusLabel,
   useTaskStatuses,
@@ -27,7 +29,7 @@ import {
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { navigate } from "@/shared/routing";
 import { editTaskNs } from "../i18n";
-import { readTaskForm, selfAndDescendants } from "../model/read-task-form";
+import { newCategoryValue, readTaskForm, selfAndDescendants } from "../model/read-task-form";
 
 /** The page for creating a task, or for editing the one with `taskId`. Saving opens the task. */
 export function TaskForm(props: { projectId: string | null; taskId: string | null }) {
@@ -47,9 +49,12 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   const rows = useMemo(() => flattenTasks(tasks), [tasks]);
   const blocked = useMemo(() => selfAndDescendants(task, tasks), [task, tasks]);
   const suggestions = {
-    categories: useMemo(() => uniqueTaskValues(tasks, "category_name"), [tasks]),
     milestones: useMemo(() => uniqueTaskValues(tasks, "milestone_name"), [tasks]),
   };
+  const { categories } = useCategories(props.projectId);
+  // The task's own category until another is chosen (the task may arrive after the form).
+  const [chosenCategory, setCategory] = useState<string | null>(null);
+  const category = chosenCategory ?? task?.category_name ?? "";
   const cancel = () => window.history.back();
   // Start and due are checked together: a due date before the start is shown on the due field and not sent.
   const [edited, setEdited] = useState<{ start?: string; due?: string }>({});
@@ -58,7 +63,8 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   const dueError = start && due && due < start ? t("dueBeforeStart") : null;
 
   return (
-    <PageColumn>
+    // The whole width, like the task list and the task's own page it comes from.
+    <PageColumn width="wide">
       <div>
         <Button variant="ghost" size="sm" icon={<ArrowLeft />} onClick={cancel}>
           {commonT("cancel")}
@@ -124,7 +130,34 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
               </Select>
             </Field>
             <Field label={taskT("field.category")}>
-              <Input name="categoryName" list="task-categories" defaultValue={task?.category_name ?? ""} />
+              <Stack gap="xs">
+                <Select
+                  name="categoryName"
+                  value={category}
+                  onChange={(event) => setCategory(event.currentTarget.value)}
+                >
+                  <option value="">{taskT("noCategory")}</option>
+                  {/* Its own category while the list loads, or one the list no longer has. */}
+                  {category && category !== newCategoryValue && !categories.some((item) => item.name === category) && (
+                    <option value={category}>{category}</option>
+                  )}
+                  {categories.map((item) => (
+                    <option key={item.id} value={item.name}>
+                      {item.name}
+                    </option>
+                  ))}
+                  <option value={newCategoryValue}>{taskT("newCategory")}</option>
+                </Select>
+                {category === newCategoryValue && (
+                  <Input
+                    name="newCategoryName"
+                    aria-label={taskT("newCategoryName")}
+                    placeholder={taskT("newCategoryName")}
+                    required={true}
+                    maxLength={60}
+                  />
+                )}
+              </Stack>
             </Field>
           </FieldRow>
           <FieldRow>
@@ -172,7 +205,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
               <Input name="progress" type="number" min={0} max={100} step={5} defaultValue={task?.progress ?? 0} />
             </Field>
           </FieldRow>
-          {(["categories", "milestones"] as const).map((key) => (
+          {(["milestones"] as const).map((key) => (
             <datalist key={key} id={`task-${key}`}>
               {suggestions[key].map((name) => (
                 // A suggestion for the input; the browser shows its value.

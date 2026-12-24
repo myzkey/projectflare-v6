@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { Avatar } from "../avatar/avatar";
 import { cn } from "../lib/cn";
 
@@ -138,5 +139,80 @@ export function ActivityChangeLine(props: { field: string; from?: string | null;
         </>
       )}
     </p>
+  );
+}
+
+export type ActivityChangeRowProps = {
+  icon: ReactNode;
+  tone?: keyof typeof toneClass;
+  /** Who made the change. */
+  actor: string;
+  /** What they did, after their name, e.g. "changed the dates (2 times)" or "Due 1/11 → 1/15". */
+  summary: ReactNode;
+  time?: string;
+  timeTitle?: string;
+  /** Where it came from when not the app, e.g. "MCP". */
+  meta?: string;
+  /** The changed fields one by one, shown when the row is opened; without them the row does not open. */
+  details?: ReactNode;
+  /** The open button's accessible name, e.g. "Show the changes". */
+  detailsLabel?: string;
+};
+
+/**
+ * A change (or a run of them) in one quiet line: a small icon on the line, who and what, and when at the end. With
+ * `details`, a chevron opens the changed fields under it.
+ */
+export function ActivityChangeRow({
+  icon,
+  tone = "neutral",
+  actor,
+  summary,
+  time,
+  timeTitle,
+  meta,
+  details,
+  detailsLabel,
+}: ActivityChangeRowProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="relative grid min-w-0 grid-cols-[28px_minmax(0,1fr)] gap-x-3 py-1">
+      <span
+        className={cn(
+          "relative mx-auto mt-px flex size-[22px] items-center justify-center rounded-full ring-4 ring-surface [&_svg]:size-3",
+          toneClass[tone],
+        )}
+      >
+        {icon}
+      </span>
+      <div className="grid min-w-0 gap-0.5 text-sm text-fg-muted">
+        <div className="flex min-h-6 min-w-0 items-center gap-1.5">
+          <span className="min-w-0 flex-1 truncate">
+            <strong className="font-medium text-fg">{actor}</strong> {summary}
+            {meta && <span className="text-fg-subtle"> · {meta}</span>}
+          </span>
+          {details && (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-label={detailsLabel}
+              title={detailsLabel}
+              className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-subtle transition hover:bg-hover hover:text-fg max-md:size-tap"
+              onClick={() => setOpen(!open)}
+            >
+              <ChevronDown aria-hidden className={cn("size-3.5 transition-transform", open && "rotate-180")} />
+            </button>
+          )}
+          {time && (
+            <time className="shrink-0 text-xs whitespace-nowrap text-fg-subtle tabular-nums" title={timeTitle}>
+              {time}
+            </time>
+          )}
+        </div>
+        {open && details && (
+          <div className="grid min-w-0 animate-reveal gap-0.5 pb-1 motion-reduce:animate-none">{details}</div>
+        )}
+      </div>
+    </li>
   );
 }

@@ -20,13 +20,14 @@ export { ImageViewerLabels, ZoomableImage } from "./image-viewer/image-viewer";
 export {
   ActivityChange,
   ActivityChangeLine,
+  ActivityChangeRow,
   ActivityComment,
   ActivityTimeline,
 } from "./activity-timeline/activity-timeline";
 export { Swatch } from "./swatch/swatch";
 export { Sheet, type SheetProps } from "./sheet/sheet";
 export { PriorityBars } from "./priority-bars/priority-bars";
-export { IdLabel } from "./id-label/id-label";
+export { IdButton, IdLabel } from "./id-label/id-label";
 export { type CommandItem, CommandPalette } from "./command-palette/command-palette";
 // Surfaces and data display
 export { Badge } from "./badge/badge";
@@ -52,6 +53,7 @@ export { EmptyState } from "./empty-state/empty-state";
 export { Mascot } from "./mascot/mascot";
 export {
   BoardSkeleton,
+  CardListSkeleton,
   DocumentSkeleton,
   ListSkeleton,
   Loading,
@@ -115,7 +117,7 @@ export {
   TableRow,
 } from "./table/table";
 export { Text } from "./text/text";
-export { TextButton } from "./text-button/text-button";
+export { AddLineButton, TextButton } from "./text-button/text-button";
 export { Toast, ToastRegion } from "./toast/toast";
 export { ColumnChart, type ColumnChartItem } from "./column-chart/column-chart";
 export { ItemList, ItemRow } from "./item-list/item-list";
@@ -131,11 +133,12 @@ export { Meter } from "./meter/meter";
 export { LineItem, LineList } from "./line-list/line-list";
 export { DayBars, type DayBarsItem } from "./day-bars/day-bars";
 export { GroupSection } from "./group-section/group-section";
+export { ControlRow } from "./control-row/control-row";
 export { RowCheckbox } from "./row-checkbox/row-checkbox";
 export { FilterSelect, SearchField, Toolbar } from "./toolbar/toolbar";
 export { SidePanel, SidePanelLayout } from "./side-panel/side-panel";
 export { Checklist, ChecklistItem } from "./checklist/checklist";
-export { PropertyInput, PropertyList } from "./property-list/property-list";
+export { PropertyInput, PropertyList, PropertyMore, PropertyTiles } from "./property-list/property-list";
 export { LinkChip } from "./link-chip/link-chip";
 export { TagList } from "./tag-list/tag-list";
 export { MiniProgress } from "./mini-progress/mini-progress";
@@ -145,7 +148,7 @@ export { BoardCard, BoardCardMeta, BoardCardPerson } from "./board/board";
 export { type BreadcrumbItem, Breadcrumbs } from "./breadcrumbs/breadcrumbs";
 export { DocumentLayout } from "./document-layout/document-layout";
 export { DocumentOutline, type DocumentOutlineItem } from "./document-outline/document-outline";
-export { type TreeNavItem, TreeNav } from "./tree-nav/tree-nav";
+export { type TreeDropTarget, type TreeNavItem, TreeNav } from "./tree-nav/tree-nav";
 export { Textarea } from "./textarea/textarea";
 export { TitleInput } from "./title-input/title-input";
 export { type MarkdownHeading, headingSlug } from "./markdown-view/heading-slug";
@@ -167,3 +170,7 @@ export { NoticeLink } from "./notice-link/notice-link";
 export { ToolbarButton } from "./toolbar/toolbar";
 export { StepList } from "./step-list/step-list";
 export { ArrangeBar, ArrangeFrame, type ArrangeLabels, type DragProps, useDragReorder } from "./arrange/arrange";
+export { ActionMenu, type ActionMenuItem } from "./action-menu/action-menu";
+export { DateField, type DateFieldLabels, parseTypedDate } from "./date-field/date-field";
+export { ProgressRing } from "./progress-ring/progress-ring";
+export { DetailSurface } from "./detail-surface/detail-surface";

@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { useSyncExternalStore } from "react";
 
 /** The pages in the navigation. */
@@ -215,12 +216,31 @@ export function useRoute() {
 export function navigate(route: Route, options: { replace?: boolean; search?: string } = {}) {
   const url = `${routePath(route)}${options.search ?? ""}`;
   if (url === `${window.location.pathname}${window.location.search}`) return;
-  if (options.replace) window.history.replaceState(window.history.state, "", url);
-  else {
-    window.history.pushState(null, "", url);
-    window.scrollTo({ top: 0 });
-  }
-  window.dispatchEvent(new Event(changeEvent));
+  const go = () => {
+    if (options.replace) window.history.replaceState(window.history.state, "", url);
+    else {
+      window.history.pushState(null, "", url);
+      window.scrollTo({ top: 0 });
+    }
+    window.dispatchEvent(new Event(changeEvent));
+  };
+  // Another page (not the same page with other filters): the old one fades as the new one rises into place.
+  if (!options.replace && routePath(route) !== window.location.pathname) pageTransition(go);
+  else go();
+}
+
+/**
+ * Runs `change` as a view transition of the page's content, where the browser can and motion is welcome; the new
+ * page is rendered at once inside it, so the browser has both to blend. Elsewhere `change` simply runs.
+ */
+function pageTransition(change: () => void) {
+  const root = document.documentElement;
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (typeof document.startViewTransition !== "function" || reduced) return change();
+  // Named only while it moves, so the content is not a layer of its own (with its own stacking) the rest of the time.
+  root.dataset.pageTransition = "";
+  const transition = document.startViewTransition(() => flushSync(change));
+  void transition.finished.finally(() => delete root.dataset.pageTransition);
 }
 
 /** The project in the current path. */

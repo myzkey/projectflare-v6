@@ -12,18 +12,21 @@ import {
   MarkdownView,
   Section,
   Text,
+  type TreeDropTarget,
   TreeNav,
   type TreeNavItem,
 } from "@projectflare/ui";
 import { History, Link2, Plus } from "lucide-react";
-import { parseAsStringLiteral, useQueryState } from "nuqs";
+import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { useState } from "react";
 import { AttachmentGrid, attachmentNs, useAttachments } from "@/entities/attachment";
 import { usePermissions } from "@/entities/project";
 import {
   pageAncestors,
+  pageAndDescendants,
   pageTree,
   stripLeadingTitle,
+  useMoveWikiPage,
   useWikiPages,
   useWikiRevisions,
   wikiNs,
@@ -47,6 +50,9 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
   const [selectedId, setSelectedId] = useQueryState("wiki");
   // Reading is the default; editing and creating are modes in the URL so they survive a reload.
   const [mode, setMode] = useQueryState("mode", parseAsStringLiteral(modes).withDefault("view"));
+  // A new page's place: the page whose "+" was pressed.
+  const [newParent, setNewParent] = useQueryState("parent", parseAsString);
+  const movePage = useMoveWikiPage(projectId);
   const { canEdit } = usePermissions(projectId);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -66,7 +72,25 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
   const open = (id: string) => {
     void setSelectedId(id);
     void setMode(null);
+    void setNewParent(null);
   };
+  // A drop on a page: under it (at the end), or beside it, before it or before the page after it.
+  const placeFor = (target: TreeDropTarget | null): { parentPageId: string | null; beforePageId: string | null } => {
+    if (!target) return { parentPageId: null, beforePageId: null };
+    if (target.place === "inside") return { parentPageId: target.id, beforePageId: null };
+    const page = pages.find((item) => item.id === target.id);
+    const parentPageId = page?.parent_page_id ?? null;
+    if (target.place === "before") return { parentPageId, beforePageId: target.id };
+    const siblings = pages.filter((item) => (item.parent_page_id ?? null) === parentPageId);
+    const next = siblings[siblings.findIndex((item) => item.id === target.id) + 1];
+    return { parentPageId, beforePageId: next?.id ?? null };
+  };
+  const expand = (id: string) =>
+    setCollapsed((current) => {
+      const next = new Set(current);
+      next.delete(id);
+      return next;
+    });
 
   const needle = query.trim().toLowerCase();
   const items: TreeNavItem[] = needle
@@ -102,12 +126,45 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
             size="sm"
             label={t("newPage")}
             icon={<Plus />}
-            onClick={() => void setMode("new")}
+            onClick={() => {
+              void setNewParent(null);
+              void setMode("new");
+            }}
           />
         )
       }
       search={pages.length > 0 ? { label: t("filterPages"), value: query, onChange: setQuery } : undefined}
       empty={needle ? t("noMatches") : undefined}
+      // Editors arrange the tree (not a filtered list): drag a page onto another to put it under it.
+      move={
+        canEdit && !needle
+          ? {
+              onMove: (id, target) => {
+                const place = placeFor(target);
+                movePage.mutate({ pageId: id, ...place });
+                if (place.parentPageId) expand(place.parentPageId);
+              },
+              canMove: (id, target) => {
+                if (target.id === id) return false;
+                const { parentPageId } = placeFor(target);
+                return !parentPageId || !pageAndDescendants(pages, id).has(parentPageId);
+              },
+              topLabel: t("moveToTop"),
+            }
+          : undefined
+      }
+      addChild={
+        canEdit && !needle
+          ? {
+              label: (title) => t("addPageUnder", { title }),
+              onAdd: (id) => {
+                void setNewParent(id);
+                void setMode("new");
+                expand(id);
+              },
+            }
+          : undefined
+      }
     />
   );
 
@@ -136,17 +193,27 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
     return (
       <DocumentLayout nav={nav} {...small}>
         <WikiPageForm
-          key={mode === "new" ? "new" : page?.id}
+          key={mode === "new" ? `new:${newParent ?? ""}` : page?.id}
           projectId={projectId}
           page={mode === "new" ? null : page}
           attachTo={page}
-          parentOptions={pageTree(pages).map((row) => ({
-            id: row.page.id,
-            title: row.page.title,
-            depth: row.depth,
-          }))}
+          parentOptions={(() => {
+            // A page being edited cannot go under itself, nor under a page below it.
+            const excluded = mode === "new" || !page ? new Set<string>() : pageAndDescendants(pages, page.id);
+            return pageTree(pages)
+              .filter((row) => !excluded.has(row.page.id))
+              .map((row) => ({ id: row.page.id, title: row.page.title, depth: row.depth }));
+          })()}
+          initialParentId={mode === "new" ? newParent : null}
           onSaved={(saved) => open(saved.id)}
-          onCancel={pages.length > 0 ? () => void setMode(null) : undefined}
+          onCancel={
+            pages.length > 0
+              ? () => {
+                  void setMode(null);
+                  void setNewParent(null);
+                }
+              : undefined
+          }
         />
       </DocumentLayout>
     );

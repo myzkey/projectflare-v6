@@ -31,11 +31,31 @@ import {
   getWikiPageUseCase,
   listWikiPagesUseCase,
   listWikiRevisionsUseCase,
+  moveWikiPageUseCase,
   updateWikiPageUseCase,
 } from "@projectflare/core/application/usecases/manage-wiki";
 import type { Task } from "@projectflare/core/domain/task";
 import type { ChangeContext } from "@projectflare/core/domain/task-history";
 import { mergeTaskTimeline } from "@projectflare/core/domain/task-timeline";
+import {
+  projectExportManifestUseCase,
+  projectExportRowsUseCase,
+} from "@projectflare/core/application/usecases/export-project";
+import {
+  createMilestoneUseCase,
+  deleteMilestoneUseCase,
+  listMilestonesUseCase,
+  updateMilestoneUseCase,
+} from "@projectflare/core/application/usecases/manage-milestones";
+import { createMilestoneUseCasePorts } from "../../infrastructure/database/repositories/milestone-repository";
+import {
+  createTaskCategoryUseCase,
+  deleteTaskCategoryUseCase,
+  listTaskCategoriesUseCase,
+  updateTaskCategoryUseCase,
+} from "@projectflare/core/application/usecases/manage-task-categories";
+import { createTaskCategoryUseCasePorts } from "../../infrastructure/database/repositories/task-category-repository";
+import { createD1ProjectExportRepository } from "../../infrastructure/database/repositories/project-export-repository";
 import { taskTimelineUseCase } from "@projectflare/core/application/usecases/task-history";
 import { createD1TaskHistoryRepository } from "../../infrastructure/database/repositories/task-history-repository";
 import type { WikiPage } from "@projectflare/core/domain/wiki";
@@ -61,7 +81,12 @@ import { scheduleAutomations } from "../automation/automation-runner";
 import type { RequestAccess } from "./access-control";
 import { demoComments, demoDependencies, demoProjects, demoTasks, demoWikiPages, demoWikiRevisions } from "./demo-data";
 import type { TaskComment } from "./types";
-import { projectWorkspaceId, taskProjectId, taskProjectIds } from "../../infrastructure/database/repositories/lookups";
+import {
+  latestMigration,
+  projectWorkspaceId,
+  taskProjectId,
+  taskProjectIds,
+} from "../../infrastructure/database/repositories/lookups";
 import { hasDatabase } from "../../infrastructure/database/database";
 
 /** The projects the user can open, each with the user's role there (my_role). */
@@ -332,6 +357,90 @@ export async function listTaskComments(
   return demoComments(taskId).slice(0, Math.min(Math.max(limit || 20, 1), 50));
 }
 
+/** The project's milestones, by due date, with how many of their tasks are done. */
+export async function listMilestones(env: Env, projectId: string) {
+  return listMilestonesUseCase(projectId, createMilestoneUseCasePorts(env));
+}
+
+type MilestoneBody = { name?: string | null; dueOn?: string | null; due_on?: string | null };
+const dueOf = (body: MilestoneBody) => ("dueOn" in body ? body.dueOn : "due_on" in body ? body.due_on : undefined);
+
+export async function createMilestone(env: Env, projectId: string, input: unknown) {
+  const body = (input ?? {}) as MilestoneBody;
+  return createMilestoneUseCase({ projectId, name: body.name, dueOn: dueOf(body) }, createMilestoneUseCasePorts(env));
+}
+
+export async function updateMilestone(env: Env, projectId: string, milestoneId: string, input: unknown) {
+  const body = (input ?? {}) as MilestoneBody;
+  return updateMilestoneUseCase(
+    { projectId, milestoneId, name: "name" in body ? body.name : undefined, dueOn: dueOf(body) },
+    createMilestoneUseCasePorts(env),
+  );
+}
+
+export async function deleteMilestone(env: Env, projectId: string, milestoneId: string) {
+  await deleteMilestoneUseCase({ projectId, milestoneId }, createMilestoneUseCasePorts(env));
+}
+
+/** The project's task categories, by name, with how many tasks each has. */
+export async function listTaskCategories(env: Env, projectId: string) {
+  return listTaskCategoriesUseCase(projectId, createTaskCategoryUseCasePorts(env));
+}
+
+type CategoryBody = { name?: string | null; color?: string | null };
+
+export async function createTaskCategory(env: Env, projectId: string, input: unknown) {
+  const body = (input ?? {}) as CategoryBody;
+  return createTaskCategoryUseCase(
+    { projectId, name: body.name, color: body.color },
+    createTaskCategoryUseCasePorts(env),
+  );
+}
+
+export async function updateTaskCategory(env: Env, projectId: string, categoryId: string, input: unknown) {
+  const body = (input ?? {}) as CategoryBody;
+  return updateTaskCategoryUseCase(
+    {
+      projectId,
+      categoryId,
+      name: "name" in body ? body.name : undefined,
+      color: "color" in body ? body.color : undefined,
+    },
+    createTaskCategoryUseCasePorts(env),
+  );
+}
+
+export async function deleteTaskCategory(env: Env, projectId: string, categoryId: string) {
+  await deleteTaskCategoryUseCase({ projectId, categoryId }, createTaskCategoryUseCasePorts(env));
+}
+
+/** The project export's manifest: its format, the app and schema it comes from, and the counts. */
+export async function projectExportManifest(env: Env, projectId: string) {
+  return projectExportManifestUseCase(
+    {
+      projectId,
+      appVersion: env.APP_VERSION ?? "dev",
+      // Recorded by the migration tools: a database set up otherwise (e.g. in tests) has no record.
+      schemaMigration: hasDatabase(env) ? await latestMigration(env).catch(() => null) : null,
+      now: new Date().toISOString(),
+    },
+    createD1ProjectExportRepository(env),
+  );
+}
+
+/** One page of the project export's rows of a kind (`?kind=&after=&limit=`). */
+export async function projectExportRows(env: Env, projectId: string, url: URL) {
+  return projectExportRowsUseCase(
+    {
+      projectId,
+      kind: url.searchParams.get("kind"),
+      after: url.searchParams.get("after"),
+      limit: Number(url.searchParams.get("limit")),
+    },
+    createD1ProjectExportRepository(env),
+  );
+}
+
 /** A task's comments and changes in one list, newest first (the demo, without a database, has its comments only). */
 export async function listTaskTimeline(env: Env, taskId: string, limit: number) {
   if (!hasDatabase(env)) {
@@ -410,6 +519,15 @@ export async function createWikiPage(env: Env, user: AccessUser, projectId: stri
   );
 }
 
+/** Puts a wiki page under another page of its project, or at the top. */
+export async function moveWikiPage(env: Env, pageId: string, input: unknown) {
+  const body = (input ?? {}) as { parentPageId?: string | null; beforePageId?: string | null };
+  return moveWikiPageUseCase(
+    { pageId, parentPageId: body.parentPageId ?? null, beforePageId: body.beforePageId ?? null },
+    createWikiUseCasePorts(env),
+  );
+}
+
 export async function updateWikiPage(env: Env, user: AccessUser, pageId: string, input: unknown) {
   const body = input as Partial<WikiPage> & {
     bodyMarkdown?: string;
@@ -423,7 +541,8 @@ export async function updateWikiPage(env: Env, user: AccessUser, pageId: string,
       title: body.title,
       slug: body.slug,
       bodyMarkdown: body.bodyMarkdown ?? body.body_markdown,
-      parentPageId: body.parentPageId ?? body.parent_page_id,
+      // Left out keeps the page where it is; null or "" puts it at the top.
+      parentPageId: "parentPageId" in body ? body.parentPageId : body.parent_page_id,
       expectedRevision: body.expectedRevision,
     },
     createWikiUseCasePorts(env),

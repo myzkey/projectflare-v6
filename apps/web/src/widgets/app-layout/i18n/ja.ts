@@ -7,8 +7,6 @@ export const layoutJa = {
   searchProjects: "プロジェクトを検索",
   noMatchingProjects: "一致するプロジェクトはありません",
   search: "検索・移動",
-  behind: "遅れあり",
-  onTrack: "順調",
   newTask: "新規タスク",
   collapseSidebar: "サイドバーを縮める",
   expandSidebar: "サイドバーを広げる",

@@ -3,7 +3,7 @@ import { cn } from "../lib/cn";
 
 export function TabBar({ children, trailing }: { children: ReactNode; trailing?: ReactNode }) {
   return (
-    <div className="mb-5 flex gap-0.5 overflow-x-auto border-b border-line">
+    <div data-tab-bar="" className="mb-5 flex gap-0.5 overflow-x-auto border-b border-line">
       {children}
       {trailing}
     </div>

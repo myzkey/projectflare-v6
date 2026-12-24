@@ -1,7 +1,7 @@
 # Design
 
 ProjectFlare's look: ink and cool greys carry the interface, colour only tells states and projects apart, and
-orange is kept for the brand mark, focus and "today". Dense by default: 13px body text, 36px table rows, 32px
+orange is kept for the brand mark, focus, "today" and "due soon". Dense by default: 13px body text, 36px table rows, 32px
 controls.
 
 The tokens live in `packages/ui/src/styles.css` (`@theme`), so every Tailwind class in `packages/ui` can use them.
@@ -10,22 +10,22 @@ Pages in `apps/web` never style anything themselves: they compose `@projectflare
 
 ## Colours
 
-| Token (Tailwind name)                            | Value                                 | Use                                          |
-| ------------------------------------------------ | ------------------------------------- | -------------------------------------------- |
-| `bg`                                             | #F6F7F9                               | page background, table headers               |
-| `surface`                                        | #FFFFFF                               | panels, tables, cards, inputs                |
-| `sidebar`                                        | #FFFFFF                               | the sidebar (white, like the header)         |
-| `subtle`                                         | #F1F3F5                               | tags                                         |
-| `muted`                                          | #E9ECEF                               | active navigation item, progress tracks      |
-| `hover` / `selected`                             | #F3F5F7 / #EEF1F6                     | hovered button / selected row                |
-| `line` / `line-soft` / `line-strong` / `control` | #E2E5E9 / #ECEFF2 / #CED2D8 / #D8DCE1 | borders; row dividers; strong; input borders |
-| `fg` / `fg-muted` / `fg-subtle`                  | #1B1D21 / #50545C / #636871           | text, three steps (all ≥ 4.5:1)              |
-| `ink`                                            | #1B1D21                               | the one primary button, active tab line      |
-| `accent` / `accent-bg`                           | #C2410C / #FFF3EB                     | text-safe orange (due today), its tint       |
-| `focus`                                          | #F97316                               | focus ring, the today line, the brand flame  |
-| `danger` / `danger-bg`                           | #B42318 / #FDEDEB                     | overdue, errors, high and urgent priority    |
-| `todo` `doing` `review` `done` `hold` (+ `-bg`)  |                                       | state chips: text on tint                    |
-| `project-blue` … `project-green`                 | six of like lightness                 | projects (see `projectColor(id)`)            |
+| Token (Tailwind name)                            | Value                                 | Use                                            |
+| ------------------------------------------------ | ------------------------------------- | ---------------------------------------------- |
+| `bg`                                             | #F6F7F9                               | page background, table headers                 |
+| `surface`                                        | #FFFFFF                               | panels, tables, cards, inputs                  |
+| `sidebar`                                        | #FFFFFF                               | the sidebar (white, like the header)           |
+| `subtle`                                         | #F1F3F5                               | tags                                           |
+| `muted`                                          | #E9ECEF                               | active navigation item, progress tracks        |
+| `hover` / `selected`                             | #F3F5F7 / #EEF1F6                     | hovered button / selected row                  |
+| `line` / `line-soft` / `line-strong` / `control` | #E2E5E9 / #ECEFF2 / #CED2D8 / #D8DCE1 | borders; row dividers; strong; input borders   |
+| `fg` / `fg-muted` / `fg-subtle`                  | #1B1D21 / #50545C / #636871           | text, three steps (all ≥ 4.5:1)                |
+| `ink`                                            | #1B1D21                               | the one primary button, active tab line        |
+| `accent` / `accent-bg`                           | #C2410C / #FFF3EB                     | text-safe orange (due today or soon), its tint |
+| `focus`                                          | #F97316                               | focus ring, the today line, the brand flame    |
+| `danger` / `danger-bg`                           | #B42318 / #FDEDEB                     | overdue, errors, high and urgent priority      |
+| `todo` `doing` `review` `done` `hold` (+ `-bg`)  |                                       | state chips: text on tint                      |
+| `project-blue` … `project-green`                 | six of like lightness                 | projects (see `projectColor(id)`)              |
 
 The zinc scale is remapped to the cool greys, so older classes follow the palette too; prefer the names above in
 new code.
@@ -83,7 +83,7 @@ anyone who asks for less motion. The logo stays the flame.
 - States are told by colour, label and a dot together, never colour alone.
 - Priority is signal bars (`PriorityBars`); only high and urgent are red.
 - Dates in tables are numbers (12/22; with the year when not this year); details add the weekday
-  (12/22（火） / Tue, Dec 22). Overdue is red, due today orange.
+  (12/22（火） / Tue, Dec 22). Overdue is red; due today or within the next 4 days (open tasks only) orange.
 - Labels sit above fields; errors show as a red border and a sentence.
 - Empty states say in one sentence what will appear, with at most one action.
 - Japanese and English must both fit: buttons, chips and tabs never wrap (`whitespace-nowrap`) and keep their

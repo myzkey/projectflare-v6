@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import { cn } from "../lib/cn";
+import { fillMaxHeight, useFillToBottom } from "../lib/use-fill-to-bottom";
 import { useScreenSize } from "../lib/use-media-query";
 import {
   dateOf,
@@ -188,6 +189,7 @@ function GanttTimeline({
   // oxlint-disable-next-line react-hooks/exhaustive-deps, react/set-state-in-effect
   useEffect(() => setPending({}), [rows]);
   const scrollRef = useRef<HTMLElement>(null);
+  const fill = useFillToBottom(scrollRef);
   // The chart's own width: the timeline is at least as wide, and the name column narrower when it is narrow.
   const [width, setWidth] = useState(0);
   const narrow = width > 0 && width < narrowBelow;
@@ -387,7 +389,13 @@ function GanttTimeline({
     <figure
       aria-label={label}
       ref={scrollRef}
-      className="relative m-0 max-h-[70vh] overflow-auto rounded-[10px] border border-line bg-surface"
+      // From tablets up it reaches down to the bottom of the screen at most, leaving room for what follows it (a
+      // legend): its scrollbars stay in view. A short chart keeps its own height.
+      style={fill}
+      className={cn(
+        "relative m-0 max-h-[70vh] overflow-auto rounded-[10px] border border-line bg-surface",
+        fillMaxHeight,
+      )}
     >
       <div className="relative" style={{ width: labelWidth + timelineWidth }}>
         {/* Header */}

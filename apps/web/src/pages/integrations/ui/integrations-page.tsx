@@ -6,9 +6,10 @@ import {
   Input,
   ItemList,
   ItemRow,
+  ListSkeleton,
+  Panel,
   SegmentedControl,
   SegmentedItem,
-  Panel,
   Select,
   Text,
   TextButton,
@@ -54,11 +55,14 @@ export function IntegrationsPage({ projectId }: { projectId: string }) {
   const { t: commonT } = useAppTranslation(commonNs);
   const { workspace } = useSession();
   const [section, setSection] = useQueryState("section", parseAsStringLiteral(sections).withDefault("github"));
-  const repositories = useGitHubRepositories(workspace?.id ?? null).filter((repo) => repo.project_id === projectId);
-  const events = useGitHubEvents(projectId);
-  const endpoints = useWebhookEndpoints(projectId);
-  const channels = useNotificationChannels(projectId);
-  const { notifications, hasMore, loadMore } = useNotifications(projectId);
+  const linkedRepositories = useGitHubRepositories(workspace?.id ?? null);
+  const repositories = linkedRepositories.items.filter((repo) => repo.project_id === projectId);
+  const { items: events, loading: eventsLoading } = useGitHubEvents(projectId);
+  const { items: endpoints, loading: endpointsLoading } = useWebhookEndpoints(projectId);
+  const { items: channels, loading: channelsLoading } = useNotificationChannels(projectId);
+  const { notifications, hasMore, loadMore, isPending: historyLoading } = useNotifications(projectId);
+  // What is still on its way: rows in the shape of the list, never "none yet" before it has come.
+  const loadingRows = <ListSkeleton label={commonT("loadingContent")} rows={2} rowHeight="lg" framed={false} />;
   const localize = useLocalizeNotification();
   const linkRepository = useLinkRepository(workspace?.id ?? null);
   const createEndpoint = useCreateWebhookEndpoint(projectId);
@@ -82,7 +86,11 @@ export function IntegrationsPage({ projectId }: { projectId: string }) {
 
       {section === "github" && (
         <>
-          <Panel icon={<GitPullRequest />} title={t("repositories")} meta={String(repositories.length)}>
+          <Panel
+            icon={<GitPullRequest />}
+            title={t("repositories")}
+            meta={linkedRepositories.loading ? undefined : String(repositories.length)}
+          >
             <Form
               layout="row"
               align="end"
@@ -102,7 +110,9 @@ export function IntegrationsPage({ projectId }: { projectId: string }) {
                 {t("linkRepository")}
               </Button>
             </Form>
-            {repositories.length ? (
+            {linkedRepositories.loading ? (
+              loadingRows
+            ) : repositories.length ? (
               <ItemList label={t("repositories")}>
                 {repositories.map((repo) => (
                   <ItemRow key={repo.id} title={`${repo.owner}/${repo.name}`} description={repo.repository_url} />
@@ -112,8 +122,14 @@ export function IntegrationsPage({ projectId }: { projectId: string }) {
               <EmptyState icon={<GitPullRequest />}>{t("emptyRepositories")}</EmptyState>
             )}
           </Panel>
-          <Panel icon={<History />} title={t("events")} meta={t("eventCount", { count: events.length })}>
-            {events.length ? (
+          <Panel
+            icon={<History />}
+            title={t("events")}
+            meta={eventsLoading ? undefined : t("eventCount", { count: events.length })}
+          >
+            {eventsLoading ? (
+              loadingRows
+            ) : events.length ? (
               <ItemList label={t("events")}>
                 {events.map((event) => (
                   <ItemRow
@@ -131,7 +147,11 @@ export function IntegrationsPage({ projectId }: { projectId: string }) {
       )}
 
       {section === "webhooks" && (
-        <Panel icon={<RadioTower />} title={t("endpoints")} meta={t("endpointCount", { count: endpoints.length })}>
+        <Panel
+          icon={<RadioTower />}
+          title={t("endpoints")}
+          meta={endpointsLoading ? undefined : t("endpointCount", { count: endpoints.length })}
+        >
           <Form
             layout="row"
             align="end"
@@ -169,7 +189,9 @@ export function IntegrationsPage({ projectId }: { projectId: string }) {
               {t("createEndpoint")}
             </Button>
           </Form>
-          {endpoints.length ? (
+          {endpointsLoading ? (
+            loadingRows
+          ) : endpoints.length ? (
             <ItemList label={t("endpoints")}>
               {endpoints.map((endpoint) => (
                 <ItemRow
@@ -191,7 +213,7 @@ export function IntegrationsPage({ projectId }: { projectId: string }) {
 
       {section === "notifications" && (
         <>
-          <Panel icon={<Bell />} title={t("channels")} meta={String(channels.length)}>
+          <Panel icon={<Bell />} title={t("channels")} meta={channelsLoading ? undefined : String(channels.length)}>
             <Form
               layout="row"
               align="end"
@@ -215,7 +237,9 @@ export function IntegrationsPage({ projectId }: { projectId: string }) {
                 {t("addChannel")}
               </Button>
             </Form>
-            {channels.length ? (
+            {channelsLoading ? (
+              loadingRows
+            ) : channels.length ? (
               <ItemList label={t("channels")}>
                 {channels.map((channel) => (
                   <ItemRow
@@ -230,7 +254,9 @@ export function IntegrationsPage({ projectId }: { projectId: string }) {
             )}
           </Panel>
           <Panel icon={<History />} title={t("history")}>
-            {notifications.length ? (
+            {historyLoading ? (
+              loadingRows
+            ) : notifications.length ? (
               <>
                 <ItemList label={t("history")}>
                   {notifications.map((notification) => {

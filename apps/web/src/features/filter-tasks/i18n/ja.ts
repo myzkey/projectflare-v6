@@ -16,6 +16,10 @@ export const filterTasksJa = {
     title: "件名",
     status: "状態",
     assignee: "担当者",
+    key: "番号",
+    starts: "開始日",
+    created: "作成日",
+    updated: "更新日",
   },
   group: "グループ",
   groupings: {

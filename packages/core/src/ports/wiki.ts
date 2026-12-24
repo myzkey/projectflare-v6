@@ -14,6 +14,11 @@ export type WikiRepository = {
     revision: WikiRevision,
     baseRevision: number,
   ): Promise<boolean>;
+  /**
+   * Sets pages' parents and places (e.g. a moved page and its new siblings, numbered in order). Their text and
+   * revisions are not changed.
+   */
+  arrangePages(pages: Array<{ id: string; parent_page_id: string | null; position: number }>): Promise<void>;
   listRevisions(pageId: string): Promise<WikiRevision[]>;
   findRevision(pageId: string, revisionId: string): Promise<WikiRevision | null>;
 };

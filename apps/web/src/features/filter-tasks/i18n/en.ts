@@ -19,6 +19,10 @@ export const filterTasksEn = {
     title: "Title",
     status: "Status",
     assignee: "Assignee",
+    key: "Number",
+    starts: "Start date",
+    created: "Created",
+    updated: "Updated",
   },
   group: "Group",
   groupings: {

@@ -20,10 +20,14 @@ import { PrioritySelect } from "@/features/change-task-priority";
 import { SelectAllCheckbox, TaskSelectCheckbox } from "@/features/bulk-edit-tasks";
 import { isDoneStatus, StatusSelect } from "@/features/change-task-status";
 import { filterTasksNs, type TaskSort } from "@/features/filter-tasks";
-import { useAppTranslation } from "@/shared/i18n";
+import { useAppTranslation, useLocale } from "@/shared/i18n";
+import { formatDate, formatShortDate, localDayKey, usePersonalSetting } from "@/shared/lib";
 import { navigate, routePath } from "@/shared/routing";
 
 type SortableColumn = Exclude<TaskSort, "default">;
+
+/** The database's "YYYY-MM-DD HH:MM:SS" is UTC: made explicit, so it reads as the local day and time. */
+const utc = (value: string) => (/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value : `${value.replace(" ", "T")}Z`);
 
 /**
  * Tasks as table rows: its key and title, who, state, priority, due date and tags. The title links to the task's
@@ -44,6 +48,11 @@ export function TaskList(props: {
   sort?: { by: TaskSort; descending: boolean; onSort(by: SortableColumn): void };
 }) {
   const { t } = useAppTranslation(taskNs);
+  const { locale } = useLocale();
+  // The title column's width, as dragged: each person's own, kept in this browser.
+  const [titleWidth, setTitleWidth] = usePersonalSetting("projectflare.task-list.title-width", (value) =>
+    typeof value === "number" && value > 0 ? value : null,
+  );
   const { t: filterT } = useAppTranslation(filterTasksNs);
   const statuses = useTaskStatuses(props.projectId);
   const { tasks: allTasks } = useTasks(props.projectId);
@@ -71,10 +80,11 @@ export function TaskList(props: {
     };
 
   return (
-    <Table label={t("tasks")} cards={true}>
+    <Table label={t("tasks")} cards={true} wide={true} firstColumnWidth={titleWidth}>
       <TableHead>
         <TableHeaderCell
           sort={sortBy("title")}
+          resize={{ label: t("resizeTitle"), width: titleWidth, onResize: setTitleWidth }}
           leading={
             selection && (
               <SelectAllCheckbox
@@ -101,6 +111,12 @@ export function TaskList(props: {
         </TableHeaderCell>
         <TableHeaderCell width="lg" hideWhenNarrow="md">
           {t("field.tags")}
+        </TableHeaderCell>
+        <TableHeaderCell width="xs" hideWhenNarrow="md" sort={sortBy("created")}>
+          {t("field.created")}
+        </TableHeaderCell>
+        <TableHeaderCell width="xs" hideWhenNarrow="md" sort={sortBy("updated")}>
+          {t("field.updated")}
         </TableHeaderCell>
       </TableHead>
       <TableBody>
@@ -157,7 +173,8 @@ export function TaskList(props: {
                 )}
               </TableCell>
               <TableCell>
-                <StatusSelect task={task} />
+                {/* Shown, not changed here: the status is changed on the board or in the task. */}
+                <StatusSelect task={task} readOnly={true} />
               </TableCell>
               <TableCell tight={true} hideWhenNarrow="sm" card="icon">
                 <PrioritySelect task={task} />
@@ -168,6 +185,17 @@ export function TaskList(props: {
               <TableCell hideWhenNarrow="md" card={false} title={task.tags.join(", ") || undefined}>
                 {task.tags.length ? <TagList items={task.tags} oneLine={true} /> : <TablePlaceholder />}
               </TableCell>
+              {[task.created_at, task.updated_at].map((at, index) => (
+                <TableCell
+                  // oxlint-disable-next-line react/no-array-index-key -- two fixed columns, always in this order.
+                  key={index}
+                  hideWhenNarrow="md"
+                  card={false}
+                  title={at ? formatDate(utc(at), locale) : undefined}
+                >
+                  {at ? formatShortDate(localDayKey(utc(at))) : <TablePlaceholder />}
+                </TableCell>
+              ))}
             </TableRow>
           );
         })}

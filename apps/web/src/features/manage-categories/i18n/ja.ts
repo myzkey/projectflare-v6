@@ -1,0 +1,21 @@
+export const manageCategoriesJa = {
+  title: "カテゴリ",
+  description: "設計・実装・ドキュメントなど、タスクの種類です。タスクの編集画面と詳細でここから選びます。",
+  empty: "カテゴリはまだありません。下から追加してください。",
+  name: "名前",
+  color: "色",
+  tasks: "タスク {{count}} 件",
+  noTasks: "タスクなし",
+  add: "カテゴリを追加",
+  newName: "新しいカテゴリ（例: 設計）",
+  remove: "{{name}} を削除",
+  removeConfirm: "もう一度押すと削除します。タスクは残り、カテゴリなしになります。",
+  readOnly: "カテゴリを変更できるのは、編集者以上のメンバーです。",
+  errors: {
+    category_name_required: "名前を入力してください。",
+    category_name_too_long: "名前は 60 文字以内にしてください。",
+    category_name_taken: "同じ名前のカテゴリがあります。",
+    category_color_invalid: "色の形式が正しくありません。",
+    failed: "保存できませんでした。",
+  },
+} as const;

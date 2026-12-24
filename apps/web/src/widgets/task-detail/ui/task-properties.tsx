@@ -1,71 +1,75 @@
 import {
   Avatar,
+  DateField,
   IconSelect,
   Inline,
   MiniProgress,
-  PropertyInput,
   PropertyList,
+  PropertyMore,
+  PropertyTiles,
+  Swatch,
   TablePlaceholder,
   TagList,
   Text,
-  TextButton,
 } from "@projectflare/ui";
-import { UserRound } from "lucide-react";
+import { Shapes, UserRound } from "lucide-react";
+import type { ReactNode } from "react";
 import { AssigneeOptions, useAssigneeName } from "@/entities/member";
 import { usePermissions } from "@/entities/project";
-import { taskNs, useTaskClassifier, useTasks, useUpdateTask } from "@/entities/task";
+import { taskNs, useCategories, useTaskClassifier, useUpdateTask } from "@/entities/task";
 import { PrioritySelect } from "@/features/change-task-priority";
 import { StatusSelect } from "@/features/change-task-status";
 import type { Task } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
-import { formatLongDate, formatShortDate } from "@/shared/lib";
+import { formatLongDate, usePersonalSetting } from "@/shared/lib";
 import { taskDetailNs } from "../i18n";
 
-const day = (value: string | null) => value?.slice(0, 10) ?? "";
+const dueTone = { overdue: "danger", soon: "brand", normal: "default", none: "muted" } as const;
+
+/** Whether "Other properties" is open: each person's own choice, kept from task to task. */
+const moreKey = "projectflare.taskDetail.moreProperties";
+const parseOpen = (value: unknown) => value === true;
 
 /**
- * A task's properties as label/value rows. Editors change status, assignee, dates and priority right here;
- * viewers see the values.
+ * A task's properties, edited in place by editors and shown to viewers. In the panel ("panel"): status, assignee,
+ * due date and priority as tiles, the rest behind "Other properties". On the task's own page ("page"): every one as
+ * a label/value row.
  */
-export function TaskProperties({ task, onOpenTask }: { task: Task; onOpenTask(id: string): void }) {
+export function TaskProperties({ task, layout }: { task: Task; layout: "panel" | "page" }) {
   const { t, locale } = useAppTranslation(taskDetailNs);
   const { t: taskT } = useAppTranslation(taskNs);
   const { canEdit } = usePermissions(task.project_id);
-  const { tasks } = useTasks(task.project_id);
   const { dueState } = useTaskClassifier(task.project_id);
   const updateTask = useUpdateTask(task.project_id);
   const assigneeName = useAssigneeName(task.project_id);
-  const parent = tasks.find((candidate) => candidate.id === task.parent_task_id) ?? null;
+  const [moreOpen, setMoreOpen] = usePersonalSetting(moreKey, parseOpen);
+  const { categories } = useCategories(task.project_id);
   const save = (patch: Partial<Task>) => updateTask.mutate({ task, patch });
   const none = <TablePlaceholder />;
 
-  const date = (field: "starts_on" | "due_on", label: string) => {
-    const value = task[field];
-    if (canEdit) {
-      return (
-        <PropertyInput
-          // Remounted when the saved value changes, so it shows the server's value again.
-          key={`${task.id}-${value}`}
-          type="date"
-          label={label}
-          defaultValue={day(value)}
-          // A date being typed is empty until complete: picking or finishing one saves it, leaving it empty clears it.
-          onChange={(event) => {
-            const next = event.currentTarget.value;
-            if (next && next !== day(value)) save({ [field]: next } as Partial<Task>);
-          }}
-          onBlur={(event) => {
-            if (!event.currentTarget.value && value) save({ [field]: null } as Partial<Task>);
-          }}
-        />
-      );
-    }
-    if (!value) return none;
-    const overdue = field === "due_on" && dueState(task) === "overdue";
+  const date = (field: "starts_on" | "due_on") => {
+    const value = task[field]?.slice(0, 10) ?? null;
+    const label = taskT(field === "due_on" ? "field.due" : "field.start");
     return (
-      <Text numeric={true} tone={overdue ? "danger" : "default"}>
-        {formatLongDate(value, locale)}
-      </Text>
+      <DateField
+        key={`${task.id}-${field}`}
+        label={label}
+        value={value}
+        readOnly={!canEdit}
+        locale={locale}
+        tone={value ? (field === "due_on" ? dueTone[dueState(task)] : "default") : "muted"}
+        display={value ? formatLongDate(value, locale) : canEdit ? t("noDate") : "—"}
+        labels={{
+          today: t("date.today"),
+          tomorrow: t("date.tomorrow"),
+          nextMonday: t("date.nextMonday"),
+          clear: t(field === "due_on" ? "date.clearDue" : "date.clearStart"),
+          previousMonth: t("date.previousMonth"),
+          nextMonth: t("date.nextMonth"),
+          input: t("date.input"),
+        }}
+        onChange={(next) => save({ [field]: next } as Partial<Task>)}
+      />
     );
   };
 
@@ -86,58 +90,99 @@ export function TaskProperties({ task, onOpenTask }: { task: Task; onOpenTask(id
   ) : task.assignee_name ? (
     <Inline gap="sm">
       <Avatar name={task.assignee_name} size="sm" />
-      <Text>{task.assignee_name}</Text>
+      <Text truncate={true}>{task.assignee_name}</Text>
     </Inline>
   ) : (
-    none
+    <Text tone="muted">{t("noAssignee")}</Text>
   );
 
-  const items = [
+  const milestone = task.milestone_name
+    ? task.milestone_due_on
+      ? `${task.milestone_name} · ${formatLongDate(task.milestone_due_on, locale)}`
+      : task.milestone_name
+    : null;
+  const progress = Math.round(task.progress);
+
+  const main = [
     { label: taskT("field.status"), value: <StatusSelect task={task} readOnly={!canEdit} /> },
     { label: taskT("field.assignee"), value: assignee },
-    { label: taskT("field.due"), value: date("due_on", taskT("field.due")) },
-    { label: taskT("field.start"), value: date("starts_on", taskT("field.start")), secondary: true },
+    { label: taskT("field.due"), value: date("due_on") },
     { label: taskT("field.priority"), value: <PrioritySelect task={task} readOnly={!canEdit} /> },
-    { label: taskT("field.tags"), value: task.tags.length ? <TagList items={task.tags} /> : none, secondary: true },
+  ];
+  const rest: Array<{ label: string; value: ReactNode; summary: string | null }> = [
     {
-      label: taskT("field.milestone"),
-      secondary: true,
-      value: task.milestone_name ? (
-        <Text>
-          {task.milestone_due_on
-            ? `${task.milestone_name} · ${formatShortDate(task.milestone_due_on, locale)}`
-            : task.milestone_name}
-        </Text>
+      label: taskT("field.start"),
+      value: date("starts_on"),
+      summary: task.starts_on ? t("startSummary", { date: formatLongDate(task.starts_on, locale) }) : null,
+    },
+    { label: taskT("field.milestone"), value: milestone ? <Text>{milestone}</Text> : none, summary: milestone },
+    {
+      label: taskT("field.category"),
+      value: canEdit ? (
+        <IconSelect
+          icon={task.category_id ? <Swatch color={task.category_color ?? "#64748b"} /> : <Shapes aria-hidden />}
+          aria-label={taskT("field.category")}
+          // Held to the task: the list of categories may arrive after the select.
+          value={task.category_id ?? ""}
+          onChange={(event) => {
+            const chosen = categories.find((item) => item.id === event.currentTarget.value);
+            // Shows the new name right away; the server goes by the id.
+            save({
+              category_id: chosen?.id ?? null,
+              category_name: chosen?.name ?? null,
+              category_color: chosen?.color ?? null,
+            });
+          }}
+        >
+          <option value="">{taskT("noCategory")}</option>
+          {/* Its own category while the list loads. */}
+          {task.category_id && !categories.some((item) => item.id === task.category_id) && (
+            <option value={task.category_id}>{task.category_name}</option>
+          )}
+          {categories.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
+          ))}
+        </IconSelect>
+      ) : task.category_name ? (
+        <Text>{task.category_name}</Text>
       ) : (
         none
       ),
-    },
-    {
-      label: taskT("field.category"),
-      value: task.category_name ? <Text>{task.category_name}</Text> : none,
-      secondary: true,
+      summary: task.category_name ?? null,
     },
     {
       label: taskT("field.progress"),
-      secondary: true,
       value: (
         <Inline gap="sm">
           <MiniProgress value={task.progress} width="short" color="var(--color-doing)" />
-          <Text size="xs" tone="muted" numeric={true}>{`${Math.round(task.progress)}%`}</Text>
+          <Text size="xs" tone="muted" numeric={true}>{`${progress}%`}</Text>
         </Inline>
       ),
+      summary: t("progressSummary", { value: progress }),
     },
-    ...(parent
-      ? [
-          {
-            label: taskT("field.parent"),
-            secondary: true,
-            value: <TextButton onClick={() => onOpenTask(parent.id)}>{parent.title}</TextButton>,
-          },
-        ]
-      : []),
+    {
+      label: taskT("field.tags"),
+      value: task.tags.length ? <TagList items={task.tags} /> : none,
+      summary: task.tags.length ? task.tags.join(", ") : null,
+    },
   ];
 
-  // Phones show status, assignee, due date and priority; the rest wait behind "All properties".
-  return <PropertyList label={t("details")} items={items} moreLabel={t("allProperties")} />;
+  if (layout === "page") {
+    // Phones keep the four main rows in view; the rest wait behind "All properties".
+    return (
+      <PropertyList
+        label={t("details")}
+        items={[...main, ...rest.map((item) => ({ label: item.label, value: item.value, secondary: true }))]}
+        moreLabel={t("allProperties")}
+      />
+    );
+  }
+  return (
+    <>
+      <PropertyTiles label={t("details")} items={main} />
+      <PropertyMore label={t("otherProperties")} open={moreOpen} onOpenChange={setMoreOpen} items={rest} />
+    </>
+  );
 }

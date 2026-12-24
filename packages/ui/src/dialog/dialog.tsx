@@ -18,12 +18,18 @@ export function Dialog(props: {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const { open, onClose } = props;
+  // The latest onClose, read when Escape is pressed: a new one from the page (e.g. after a save re-renders it) must
+  // not reopen the dialog's setup, which would move the focus back to its first field while one types in another.
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") closeRef.current();
     };
     document.addEventListener("keydown", onKeyDown);
     const overflow = document.body.style.overflow;
@@ -34,7 +40,7 @@ export function Dialog(props: {
       document.body.style.overflow = overflow;
       previous?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

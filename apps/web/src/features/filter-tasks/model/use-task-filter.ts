@@ -1,10 +1,10 @@
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
-import { taskFilters } from "@/entities/task";
+import { type TaskFilter, taskFilters } from "@/entities/task";
 import { taskGroupings, taskSorts } from "./task-view";
 
-/** The task filter, kept in the URL (?filter=). */
-export function useTaskFilter() {
-  return useQueryState("filter", parseAsStringLiteral(taskFilters).withDefault("all"));
+/** The task filter, kept in the URL (?filter=); `fallback` when the URL names none. */
+export function useTaskFilter(fallback: TaskFilter = "all") {
+  return useQueryState("filter", parseAsStringLiteral(taskFilters).withDefault(fallback));
 }
 
 /** Whose tasks are shown, kept in the URL (?assignee=): all, me, none (unassigned) or a member's id. */

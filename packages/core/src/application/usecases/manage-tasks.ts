@@ -88,6 +88,17 @@ export async function listTaskStatusesUseCase(
   return statuses.length ? statuses : defaultTaskStatuses(projectId, ports.clock.now());
 }
 
+/**
+ * A project's statuses have names of their own (the database keeps them unique): another status by the same name,
+ * whatever its case, is refused with an error the screen can explain, rather than failing as it is written.
+ */
+function checkStatusName(statuses: TaskStatusDefinition[], name: string, statusId: string | null) {
+  const taken = statuses.some(
+    (status) => status.id !== statusId && status.name.trim().toLowerCase() === name.trim().toLowerCase(),
+  );
+  if (taken) throw new ApplicationError("task_status_name_taken", 409);
+}
+
 export async function createTaskStatusUseCase(
   input: {
     projectId: string;
@@ -111,6 +122,7 @@ export async function createTaskStatusUseCase(
     updated_at: ports.clock.now(),
   };
 
+  checkStatusName(statuses, status.name, null);
   await ports.tasks.createStatus(status);
   return status;
 }
@@ -130,9 +142,11 @@ export async function updateTaskStatusUseCase(
   const statuses = await listTaskStatusesUseCase(input.projectId, ports);
   const existing = statuses.find((status) => status.id === input.statusId);
   if (!existing) throw new ApplicationError("task_status_not_found", 404);
+  const name = input.name?.trim() || existing.name;
+  checkStatusName(statuses, name, existing.id);
 
   await ports.tasks.updateStatus(input.projectId, input.statusId, {
-    name: input.name?.trim() || existing.name,
+    name,
     color: normalizeColor(input.color ?? existing.color),
     position: Math.max(1, Math.round(input.position ?? existing.position)),
     is_done: (input.isDone ?? Boolean(existing.is_done)) ? 1 : 0,

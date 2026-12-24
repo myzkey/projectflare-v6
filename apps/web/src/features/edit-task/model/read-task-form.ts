@@ -17,6 +17,9 @@ export type TaskFormValues = {
   progress: number;
 };
 
+/** The category select's choice that asks for a new name (a category's name is trimmed, so none starts with a space). */
+export const newCategoryValue = " new";
+
 export function readTaskForm(form: HTMLFormElement): TaskFormValues {
   const data = new FormData(form);
   const text = (name: string) => String(data.get(name) ?? "").trim();
@@ -26,7 +29,8 @@ export function readTaskForm(form: HTMLFormElement): TaskFormValues {
     status: text("status"),
     priority: text("priority"),
     assigneeUserId: text("assigneeUserId") || null,
-    categoryName: text("categoryName"),
+    // "+ New category…" names one to make; the API makes a category it does not know yet.
+    categoryName: data.get("categoryName") === newCategoryValue ? text("newCategoryName") : text("categoryName"),
     milestoneName: text("milestoneName"),
     parentTaskId: text("parentTaskId"),
     tags: text("tags"),

@@ -12,6 +12,8 @@ export type FileButtonProps = {
   variant?: ButtonVariant;
   /** sm: 28px, for toolbars. */
   size?: "sm" | "md";
+  /** Shown next to the icon; without it the button is the icon alone. */
+  text?: string;
   /** Receives the picked files; the button is disabled until the returned promise settles. */
   onFiles(files: File[]): Promise<unknown> | void;
 };
@@ -24,6 +26,7 @@ export function FileButton({
   multiple = true,
   variant = "secondary",
   size = "md",
+  text,
   onFiles,
 }: FileButtonProps) {
   const input = useRef<HTMLInputElement>(null);
@@ -40,14 +43,19 @@ export function FileButton({
         className={cn(
           buttonBaseClass,
           buttonVariantClass[variant],
-          size === "sm"
-            ? "size-7 p-0 max-md:after:-inset-2 [&_svg]:size-4"
-            : "size-8 p-0 max-md:after:-inset-1.5 [&_svg]:size-4",
+          text
+            ? size === "sm"
+              ? "h-7 gap-1.5 px-2 text-sm [&_svg]:size-3.5"
+              : "h-8 gap-2 px-3 text-base [&_svg]:size-4"
+            : size === "sm"
+              ? "size-7 p-0 max-md:after:-inset-2 [&_svg]:size-4"
+              : "size-8 p-0 max-md:after:-inset-1.5 [&_svg]:size-4",
           busy && "animate-pulse motion-reduce:animate-none",
         )}
         onClick={() => input.current?.click()}
       >
         {icon}
+        {text}
       </button>
       <input
         ref={input}

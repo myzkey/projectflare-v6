@@ -20,6 +20,8 @@ export const overviewJa = {
   emptyDueSoon: "期限切れ・期限間近のタスクはありません。",
   flowMetrics: "フローメトリクス",
   noMilestones: "マイルストーンはまだありません。",
+  noMilestonesHint: "リリースなどの節目をマイルストーンにすると、ここで進み具合が見えます。",
+  setMilestones: "マイルストーンを設定",
   editLayout: "レイアウトを編集",
   arrangeHelp:
     "カードはドラッグか矢印で並べ替え、目のボタンで隠せます。この並びはあなただけに、どのプロジェクトでも使われます。",

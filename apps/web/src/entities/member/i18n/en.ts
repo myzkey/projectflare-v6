@@ -19,7 +19,7 @@ export const memberEn = {
     viewer: "Viewer",
   },
   projectRoleHelp: {
-    admin: "Manages the project's members, statuses and integrations.",
+    admin: "Manages the project's settings, members, statuses and integrations, and exports it.",
     editor: "Creates and edits tasks, comments and wiki pages.",
     viewer: "Can only look.",
   },

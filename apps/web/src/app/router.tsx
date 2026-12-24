@@ -60,6 +60,14 @@ export function AppRouter() {
   const admin = isWorkspaceAdmin(session.workspace?.my_role);
   const onboarding = useOnboarding(session.workspace?.id ?? null);
   usePrefetchPages();
+  // The settings' integrations and plugins tabs load with the settings, not when they are first opened: the tab
+  // shows at once.
+  const inSettings = route.view === "projectSettings" || settingsTabViews.has(route.view);
+  useEffect(() => {
+    if (!inSettings) return;
+    void IntegrationsPage.preload().catch(() => {});
+    void PluginsPage.preload().catch(() => {});
+  }, [inSettings]);
 
   const projectless =
     route.view === "settings" ||

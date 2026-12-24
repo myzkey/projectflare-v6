@@ -9,7 +9,9 @@ import { cn } from "../lib/cn";
  */
 export function Toolbar({ children, end, compact }: { children: ReactNode; end?: ReactNode; compact?: ReactNode }) {
   return (
-    <div className="-mx-4 -mt-5 mb-5 flex min-w-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-3 max-md:py-1 sm:-mx-6 sm:px-6">
+    // Its background and line reach the edges of the content area, also where a wide screen leaves room beside the
+    // page's maximum width (the app shell clips it there, from md).
+    <div className="relative isolate -mx-4 -mt-5 mb-5 flex min-w-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-3 max-md:py-1 sm:-mx-6 sm:px-6 md:before:absolute md:before:-inset-x-[100vw] md:before:inset-y-0 md:before:-bottom-px md:before:-z-10 md:before:border-b md:before:border-line md:before:bg-surface">
       {compact && <div className="-mx-2 flex min-w-0 flex-1 items-center gap-1 md:hidden">{compact}</div>}
       <div className={cn("contents", compact && "max-md:hidden")}>
         {children}

@@ -21,7 +21,7 @@ import {
   Text,
   useScreenSize,
 } from "@projectflare/ui";
-import { ArrowRight, Settings } from "lucide-react";
+import { ArrowRight, Flag, Settings } from "lucide-react";
 import { editProjectNs } from "@/features/edit-project";
 import { DueDate, useTaskClassifier } from "@/entities/task";
 import type { Project, Task } from "@/shared/api";
@@ -48,6 +48,8 @@ export function MilestonesCard(props: {
   milestones: MilestoneProgress[];
   color: string;
   today: string;
+  /** Whether the person may set the project's milestones: without any, the card leads them there. */
+  canPlan?: boolean;
 }) {
   const { t } = useAppTranslation(overviewNs);
   const when = useDueLabel(props.today);
@@ -89,7 +91,24 @@ export function MilestonesCard(props: {
           })}
         </MilestoneList>
       ) : (
-        <EmptyState>{t("noMilestones")}</EmptyState>
+        <EmptyState
+          action={
+            props.canPlan && (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<Flag />}
+                onClick={() =>
+                  navigate({ view: "projectSettings", projectId, taskId: null }, { search: "?tab=milestones" })
+                }
+              >
+                {t("setMilestones")}
+              </Button>
+            )
+          }
+        >
+          {props.canPlan ? t("noMilestonesHint") : t("noMilestones")}
+        </EmptyState>
       )}
     </Panel>
   );

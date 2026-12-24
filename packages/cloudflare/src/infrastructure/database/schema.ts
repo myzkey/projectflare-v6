@@ -389,6 +389,7 @@ export type WikiPagesTable = {
   created_at: Generated<string>;
   updated_at: Generated<string>;
   revision: Generated<number>;
+  position: Generated<number>;
 };
 
 export type WikiRevisionsTable = {

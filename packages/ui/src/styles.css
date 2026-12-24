@@ -127,6 +127,10 @@
   --animate-slide-out-start: slide-out-start 260ms var(--ease-smooth) forwards;
   /* New content in a panel that stays open (another task): a short fade, nothing kept once it ends. */
   --animate-content-in: fade-in 220ms var(--ease-smooth);
+  /* An item opened from the one before it, in the same place: deeper (a subtask) comes from the end, back (its
+     parent) from the start. */
+  --animate-step-forward: step-forward 280ms var(--ease-smooth);
+  --animate-step-back: step-back 280ms var(--ease-smooth);
   /* Content that appears in place: a list opening, a notice. */
   --animate-reveal: reveal 240ms var(--ease-smooth);
   --animate-rise-in: rise-in 300ms var(--ease-smooth);
@@ -243,6 +247,18 @@
       transform: translateY(-4px);
     }
   }
+  @keyframes step-forward {
+    from {
+      opacity: 0;
+      transform: translateX(32px);
+    }
+  }
+  @keyframes step-back {
+    from {
+      opacity: 0;
+      transform: translateX(-32px);
+    }
+  }
   @keyframes rise-in {
     from {
       opacity: 0;
@@ -321,5 +337,53 @@
 
   &:dir(rtl) {
     mask-image: linear-gradient(to right, transparent, #000 var(--scroll-fade));
+  }
+}
+
+/*
+ * Moving to another page (routing's pageTransition): only the page's content moves. The old page fades out quickly
+ * while the new one fades in, rising a few pixels; the sidebar and header stay as they are (the root does not blend).
+ */
+:root[data-page-transition] [data-page-content] {
+  view-transition-name: page;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-old(page) {
+  animation: page-out 120ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+::view-transition-new(page) {
+  animation: page-in 260ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+}
+
+/*
+ * Content of another height: the two snapshots keep their own sizes rather than being stretched into each other.
+ * What reaches past the content (e.g. a toolbar's band, drawn out to the screen's edges) stays inside it: it would
+ * otherwise cover the sidebar while the old page fades.
+ */
+::view-transition-group(page) {
+  animation-duration: 0s;
+  overflow: clip;
+}
+
+::view-transition-image-pair(page) {
+  isolation: auto;
+}
+
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
   }
 }

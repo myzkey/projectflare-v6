@@ -59,7 +59,7 @@ export function CommentForm({ task }: { task: Task }) {
         />
       }
       end={
-        <Button type="submit" size="sm" title={isMac ? "⌘ Enter" : "Ctrl Enter"}>
+        <Button type="submit" variant="secondary" size="sm" title={isMac ? "⌘ Enter" : "Ctrl Enter"}>
           {t("send")}
         </Button>
       }

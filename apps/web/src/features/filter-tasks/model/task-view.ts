@@ -1,6 +1,17 @@
 import type { Task } from "@/shared/api";
 
-export const taskSorts = ["default", "due", "priority", "title", "status", "assignee"] as const;
+export const taskSorts = [
+  "default",
+  "due",
+  "priority",
+  "title",
+  "status",
+  "assignee",
+  "key",
+  "starts",
+  "created",
+  "updated",
+] as const;
 export type TaskSort = (typeof taskSorts)[number];
 
 export const taskGroupings = ["none", "status", "milestone", "category", "assignee"] as const;
@@ -28,6 +39,10 @@ export function sortTasks(tasks: Task[], sort: TaskSort, locale = "en", options:
     if (sort === "priority") return priorityRank[task.priority] ?? 2;
     if (sort === "status") return statusIndex.get(task.status) ?? Number.MAX_SAFE_INTEGER;
     if (sort === "assignee") return task.assignee_name || null;
+    if (sort === "key") return task.number ?? null;
+    if (sort === "starts") return task.starts_on || null;
+    if (sort === "created") return task.created_at || null;
+    if (sort === "updated") return task.updated_at || null;
     return task.title;
   };
   const direction = options.descending ? -1 : 1;

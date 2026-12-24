@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { createProjectTaskUseCase, updateTaskUseCase } from "../packages/core/src/application/usecases/manage-tasks";
+import {
+  createProjectTaskUseCase,
+  createTaskStatusUseCase,
+  updateTaskStatusUseCase,
+  updateTaskUseCase,
+} from "../packages/core/src/application/usecases/manage-tasks";
 import { ApplicationError } from "../packages/core/src/domain/errors";
 import type { Task } from "../packages/core/src/domain/task";
 import type { TaskUpdatePatch, TaskUseCasePorts } from "../packages/core/src/ports/tasks";
@@ -225,6 +230,29 @@ describe("task use cases", () => {
       code: "task_status_not_found",
       status: 400,
     });
+  });
+
+  it("refuses a status name the project already has, whatever its case", async () => {
+    const { ports } = createPorts();
+
+    await expect(createTaskStatusUseCase({ projectId: "project_1", name: " done " }, ports)).rejects.toEqual(
+      new ApplicationError("task_status_name_taken", 409),
+    );
+    await expect(
+      updateTaskStatusUseCase({ projectId: "project_1", statusId: "todo", name: "Review" }, ports),
+    ).rejects.toEqual(new ApplicationError("task_status_name_taken", 409));
+    expect(ports.tasks.createStatus).not.toHaveBeenCalled();
+    expect(ports.tasks.updateStatus).not.toHaveBeenCalled();
+
+    // A status keeps its own name, and may change its case.
+    await updateTaskStatusUseCase({ projectId: "project_1", statusId: "todo", name: "TODO", color: "#000000" }, ports);
+    expect(ports.tasks.updateStatus).toHaveBeenCalledWith(
+      "project_1",
+      "todo",
+      expect.objectContaining({ name: "TODO" }),
+    );
+    await createTaskStatusUseCase({ projectId: "project_1", name: "Blocked" }, ports);
+    expect(ports.tasks.createStatus).toHaveBeenCalledWith(expect.objectContaining({ name: "Blocked", position: 4 }));
   });
 
   it("rejects missing tasks", async () => {

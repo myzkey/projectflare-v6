@@ -63,8 +63,10 @@ export function WikiPageForm(props: {
   onSaved(page: WikiPage): void;
   /** Shows a Cancel button. */
   onCancel?(): void;
-  /** For a new page: the pages it can be put under, in tree order. */
+  /** The pages it can be put under, in tree order (for a page being edited, not itself nor one under it). */
   parentOptions?: Array<{ id: string; title: string; depth: number }>;
+  /** For a new page: the page it goes under at first. */
+  initialParentId?: string | null;
 }) {
   const { t, locale } = useAppTranslation(wikiNs);
   const { t: attachmentT } = useAppTranslation(attachmentNs);
@@ -322,9 +324,12 @@ export function WikiPageForm(props: {
                 <Field label={t("slug")} hint={t("slugHint")}>
                   <Input name="slug" defaultValue={page?.slug ?? ""} placeholder="getting-started" />
                 </Field>
-                {!page && props.parentOptions && props.parentOptions.length > 0 && (
+                {props.parentOptions && (props.parentOptions.length > 0 || page?.parent_page_id) && (
                   <Field label={t("parentPage")} hint={t("parentHint")}>
-                    <Select name="parent_page_id" defaultValue="">
+                    <Select
+                      name="parent_page_id"
+                      defaultValue={(page ? page.parent_page_id : props.initialParentId) ?? ""}
+                    >
                       <option value="">{t("topLevel")}</option>
                       {props.parentOptions.map((option) => (
                         <option key={option.id} value={option.id}>

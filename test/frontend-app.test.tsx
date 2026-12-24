@@ -318,7 +318,9 @@ describe("React app", () => {
       expect(JSON.parse(String(patch?.[1]?.body))).toMatchObject({ assigneeUserId: "usr_2" });
     });
     vi.mocked(fetch).mockClear();
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    // Edit is in the ⋯ menu (and on E).
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Edit/ }));
     expect(window.location.pathname).toBe("/projects/mvp/tasks/tsk_1/edit");
     const title = screen.getByRole("textbox", { name: "Task title" }) as HTMLInputElement;
     expect(title.value).toBe("Design React shell");
@@ -1250,7 +1252,9 @@ describe("React app", () => {
     expect(screen.getByRole("button", { name: "Remove: Dev" }).getAttribute("title")).toContain("Remove Dev");
     // New people come into the organization from its settings, not from a project.
     expect(screen.queryByRole("button", { name: "Invite member" })).toBeNull();
-    // People are added from the button at the top of the list, in a dialog; the role guide is a tab of its own.
+    // People are added from the button at the top of the list, in a dialog; what each role can do is told under it.
+    expect(screen.getByRole("region", { name: "What each role can do" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Roles" })).toBeNull();
     expect(screen.queryByRole("dialog", { name: "Add members" })).toBeNull();
     fireEvent.click(
       within(screen.getByRole("region", { name: "Project members" })).getByRole("button", { name: "Add members" }),
@@ -1260,9 +1264,11 @@ describe("React app", () => {
     expect(within(dialog).getByText("Everyone in the organization is already in this project.")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByRole("dialog", { name: "Add members" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Roles" }));
-    await waitFor(() => expect(window.location.search).toBe("?tab=roles"));
-    expect(await screen.findByRole("region", { name: "What each role can do" })).toBeTruthy();
+    // An old link to the roles tab opens the members, where the roles are told.
+    window.history.replaceState(null, "", "/projects/mvp/settings?tab=roles");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(await screen.findByRole("region", { name: "Project members" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "What each role can do" })).toBeTruthy();
     // An old link to the add tab opens the members with the dialog.
     fireEvent.click(screen.getByRole("button", { name: "Members" }));
     window.history.replaceState(null, "", "/projects/mvp/settings?tab=add");

@@ -11,6 +11,8 @@ export type WikiPage = {
   updated_at: string;
   /** Increases with every saved change; updates name the revision they started from. */
   revision: number;
+  /** Its place among the pages under the same parent: smaller first; equal ones, the most recently edited first. */
+  position?: number;
 };
 
 export type WikiRevision = {

@@ -30,6 +30,10 @@ import type {
   TaskDependency,
   TaskEvent,
   TaskTimelineItem,
+  ProjectExportManifest,
+  Milestone,
+  TaskCategory,
+  ProjectExportPage,
   TaskStatusDefinition,
   WebhookEndpoint,
   WikiPage,
@@ -219,6 +223,33 @@ export const api = {
   /** One change to several tasks of a project (at most 100). */
   updateTasks: (projectId: string, taskIds: string[], patch: unknown) =>
     patchJson<Task[]>(`/api/projects/${projectId}/tasks`, { taskIds, patch }),
+  /** The project's milestones, by due date (undated last), with their tasks counted. */
+  milestones: (projectId: string) => requestJson<Milestone[]>(`/api/projects/${projectId}/milestones`),
+  createMilestone: (projectId: string, body: { name: string; dueOn: string | null }) =>
+    postJson<Milestone>(`/api/projects/${projectId}/milestones`, body),
+  /** Renames a milestone or changes its date (null clears it); what is left out stays. */
+  updateMilestone: (projectId: string, milestoneId: string, body: { name?: string; dueOn?: string | null }) =>
+    patchJson<Milestone>(`/api/projects/${projectId}/milestones/${milestoneId}`, body),
+  /** Removes a milestone; its tasks stay, in no milestone. */
+  deleteMilestone: (projectId: string, milestoneId: string) =>
+    deleteJson<void>(`/api/projects/${projectId}/milestones/${milestoneId}`),
+  /** The project's task categories, by name, with their tasks counted. */
+  categories: (projectId: string) => requestJson<TaskCategory[]>(`/api/projects/${projectId}/categories`),
+  createCategory: (projectId: string, body: { name: string; color?: string }) =>
+    postJson<TaskCategory>(`/api/projects/${projectId}/categories`, body),
+  /** Renames a category or changes its colour; what is left out stays. */
+  updateCategory: (projectId: string, categoryId: string, body: { name?: string; color?: string }) =>
+    patchJson<TaskCategory>(`/api/projects/${projectId}/categories/${categoryId}`, body),
+  /** Removes a category; its tasks stay, in no category. */
+  deleteCategory: (projectId: string, categoryId: string) =>
+    deleteJson<void>(`/api/projects/${projectId}/categories/${categoryId}`),
+  /** What a project export holds: format, versions, the kinds of rows and their counts. Project admins only. */
+  projectExport: (projectId: string) => requestJson<ProjectExportManifest>(`/api/projects/${projectId}/export`),
+  /** One page of a project export's rows of a kind. */
+  projectExportRows: (projectId: string, kind: string, after: string | null, limit = 500) =>
+    requestJson<ProjectExportPage>(
+      `/api/projects/${projectId}/export/rows?${new URLSearchParams({ kind, limit: String(limit), ...(after ? { after } : {}) })}`,
+    ),
   /** The task's comments and changes in one list, newest first: the newest `limit` of both. */
   taskTimeline: (taskId: string, limit = 30) =>
     requestJson<TaskTimelineItem[]>(`/api/tasks/${taskId}/timeline?limit=${limit}`),
@@ -259,6 +290,9 @@ export const api = {
     pageId
       ? patchJson<WikiPage>(`/api/wiki/${pageId}`, body)
       : postJson<WikiPage>(`/api/projects/${projectId}/wiki`, body),
+  /** Puts a page under another page of its project (or at the top, null), before a page there (or at the end). */
+  moveWikiPage: (pageId: string, parentPageId: string | null, beforePageId: string | null = null) =>
+    patchJson<WikiPage>(`/api/wiki/${pageId}/parent`, { parentPageId, beforePageId }),
   wikiRevisions: (pageId: string) => requestJson<WikiRevision[]>(`/api/wiki/${pageId}/revisions`),
   restoreWikiRevision: (pageId: string, revisionId: string, expectedRevision: number) =>
     postJson<WikiPage>(`/api/wiki/${pageId}/revisions/${encodeURIComponent(revisionId)}/restore`, {

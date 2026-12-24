@@ -62,3 +62,19 @@ export function pageAncestors(pages: WikiPage[], page: WikiPage): WikiPage[] {
   }
   return path;
 }
+
+/** The page and every page under it, at any depth: where it cannot be moved to. */
+export function pageAndDescendants(pages: WikiPage[], pageId: string): Set<string> {
+  const found = new Set([pageId]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const page of pages) {
+      if (page.parent_page_id && found.has(page.parent_page_id) && !found.has(page.id)) {
+        found.add(page.id);
+        grew = true;
+      }
+    }
+  }
+  return found;
+}

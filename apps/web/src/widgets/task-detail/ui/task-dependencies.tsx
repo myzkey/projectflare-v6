@@ -1,72 +1,84 @@
-import { Button, Inline, Section, Stack, Text, TextButton } from "@projectflare/ui";
-import { Link2 } from "lucide-react";
-import { useState } from "react";
+import { Button, Checklist, Section, Text } from "@projectflare/ui";
 import { useDependencies } from "@/entities/dependency";
 import { usePermissions } from "@/entities/project";
-import { DueDate, useTaskClassifier, useTasks } from "@/entities/task";
+import { useTaskClassifier, useTasks } from "@/entities/task";
 import { DependencyDialog } from "@/features/link-tasks";
 import type { Task } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
 import { taskDetailNs } from "../i18n";
+import { TaskRow } from "./task-row";
 
-/** The tasks this one waits for, and the tasks waiting for it. */
-export function TaskDependencies(props: { task: Task; onOpenTask(id: string): void }) {
+/** The tasks a task waits for, and those waiting for it. */
+export function useTaskDependencies(task: Task) {
+  const { tasks } = useTasks(task.project_id);
+  const dependencies = useDependencies(task.project_id);
+  const pick = (ids: string[]) =>
+    ids.flatMap((id) => {
+      const found = tasks.find((candidate) => candidate.id === id);
+      return found ? [found] : [];
+    });
+  return {
+    waitsFor: pick(dependencies.filter((link) => link.task_id === task.id).map((link) => link.depends_on_task_id)),
+    blocks: pick(dependencies.filter((link) => link.depends_on_task_id === task.id).map((link) => link.task_id)),
+  };
+}
+
+/**
+ * The tasks this one waits for, and the tasks waiting for it, each a section of rows like the subtasks' (with how
+ * many are overdue). Without any, nothing shows: the dialog to add one opens from elsewhere (`editing`).
+ */
+export function TaskDependencies(props: {
+  task: Task;
+  onOpenTask(id: string): void;
+  editing: boolean;
+  onEditingChange(editing: boolean): void;
+}) {
   const { t } = useAppTranslation(taskDetailNs);
-  const { tasks } = useTasks(props.task.project_id);
   const { dueState } = useTaskClassifier(props.task.project_id);
-  const dependencies = useDependencies(props.task.project_id);
   const { canEdit } = usePermissions(props.task.project_id);
-  const [editing, setEditing] = useState(false);
-  const byId = (id: string) => tasks.find((candidate) => candidate.id === id);
-  const waitsFor = dependencies.filter((link) => link.task_id === props.task.id).map((link) => link.depends_on_task_id);
-  const blocks = dependencies.filter((link) => link.depends_on_task_id === props.task.id).map((link) => link.task_id);
+  const { waitsFor, blocks } = useTaskDependencies(props.task);
+  const edit = canEdit && (
+    <Button variant="ghost" size="sm" onClick={() => props.onEditingChange(true)}>
+      {t("edit")}
+    </Button>
+  );
 
-  const group = (label: string, ids: string[]) =>
-    ids.length > 0 && (
-      <Stack gap="xs">
-        <Text size="xs" tone="muted">
-          {label}
-        </Text>
-        {ids.map((id) => {
-          const linked = byId(id);
-          return (
-            <Inline key={id} justify="between" gap="sm">
-              <TextButton onClick={() => props.onOpenTask(id)}>{linked?.title ?? id}</TextButton>
-              {linked && <DueDate value={linked.due_on} state={dueState(linked)} />}
-            </Inline>
-          );
-        })}
-      </Stack>
+  const group = (title: string, items: Task[], withEdit: boolean) => {
+    if (!items.length) return null;
+    const overdue = items.filter((item) => dueState(item) === "overdue").length;
+    return (
+      <Section
+        ruled={true}
+        title={title}
+        note={
+          overdue > 0 && (
+            <Text size="sm" tone="danger" weight="medium">
+              {t("overdueCount", { count: overdue })}
+            </Text>
+          )
+        }
+        meta={withEdit && edit}
+      >
+        <Checklist label={title}>
+          {items.map((item) => (
+            <TaskRow key={item.id} task={item} onOpenTask={props.onOpenTask} />
+          ))}
+        </Checklist>
+      </Section>
     );
-
-  const count = waitsFor.length + blocks.length;
-  // Read-only and nothing to show: the section would only say so.
-  if (!count && !canEdit) return null;
+  };
 
   return (
-    <Section
-      title={t("dependencies")}
-      meta={
-        canEdit ? (
-          <Button variant="ghost" size="sm" icon={<Link2 />} onClick={() => setEditing(true)}>
-            {t("editDependencies")}
-          </Button>
-        ) : (
-          String(count)
-        )
-      }
-    >
-      {count ? (
-        <Stack gap="sm">
-          {group(t("waitsFor"), waitsFor)}
-          {group(t("blocks"), blocks)}
-        </Stack>
-      ) : (
-        <Text size="sm" tone="muted">
-          {t("noDependencies")}
-        </Text>
+    <>
+      {group(t("waitsFor"), waitsFor, true)}
+      {group(t("blocks"), blocks, !waitsFor.length)}
+      {canEdit && (
+        <DependencyDialog
+          projectId={props.task.project_id}
+          open={props.editing}
+          onClose={() => props.onEditingChange(false)}
+        />
       )}
-      <DependencyDialog projectId={props.task.project_id} open={editing} onClose={() => setEditing(false)} />
-    </Section>
+    </>
   );
 }

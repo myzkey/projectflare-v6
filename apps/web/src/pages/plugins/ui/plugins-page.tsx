@@ -3,12 +3,14 @@ import {
   Button,
   Card,
   CardHeader,
+  CardListSkeleton,
   ChipList,
   CodeBlock,
   EmptyState,
   Inline,
   ItemList,
   ItemRow,
+  ListSkeleton,
   MetaItem,
   Panel,
   SplitLayout,
@@ -24,7 +26,7 @@ import {
   useSetPluginEnabled,
 } from "@/entities/plugin";
 import { useSession } from "@/entities/project";
-import { useAppTranslation } from "@/shared/i18n";
+import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { formatDate } from "@/shared/lib";
 import { pluginsNs } from "../i18n";
 
@@ -33,8 +35,9 @@ export function PluginsPage({ projectId }: { projectId: string }) {
   const { t, locale } = useAppTranslation(pluginsNs);
   const { workspace } = useSession();
   const workspaceId = workspace?.id ?? null;
-  const catalog = usePluginCatalog();
-  const installed = useInstalledPlugins(workspaceId);
+  const { items: catalog, loading: catalogLoading } = usePluginCatalog();
+  const { items: installed, loading: installedLoading } = useInstalledPlugins(workspaceId);
+  const { t: commonT } = useAppTranslation(commonNs);
   const install = useInstallPlugin(workspaceId);
   const setEnabled = useSetPluginEnabled(workspaceId);
   const invokeStatus = useInvokePluginStatus(workspaceId, projectId);
@@ -45,8 +48,14 @@ export function PluginsPage({ projectId }: { projectId: string }) {
   return (
     <SplitLayout
       aside={
-        <Panel icon={<ShieldCheck />} title={t("installedPlugins")} meta={t("enabledCount", { count: enabledCount })}>
-          {installed.length ? (
+        <Panel
+          icon={<ShieldCheck />}
+          title={t("installedPlugins")}
+          meta={installedLoading ? undefined : t("enabledCount", { count: enabledCount })}
+        >
+          {installedLoading ? (
+            <ListSkeleton label={commonT("loadingContent")} rows={1} rowHeight="lg" framed={false} />
+          ) : installed.length ? (
             <ItemList label={t("installedPlugins")}>
               {installed.map((plugin) => (
                 <ItemRow
@@ -64,7 +73,12 @@ export function PluginsPage({ projectId }: { projectId: string }) {
         </Panel>
       }
     >
-      <Panel icon={<PlugZap />} title={t("catalog")} meta={t("availableCount", { count: catalog.length })}>
+      <Panel
+        icon={<PlugZap />}
+        title={t("catalog")}
+        meta={catalogLoading ? undefined : t("availableCount", { count: catalog.length })}
+      >
+        {catalogLoading && <CardListSkeleton label={commonT("loadingContent")} />}
         {catalog.map((plugin) => {
           const current = installedById.get(plugin.id);
           return (

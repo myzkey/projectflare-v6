@@ -4,8 +4,12 @@ import { api } from "@/shared/api";
 const projectKey = (projectId: string | null, name: string) => ["projects", projectId, name] as const;
 const repositoryKey = (workspaceId: string | null) => ["workspaces", workspaceId, "github-repositories"] as const;
 
-function useList<T>(key: readonly unknown[], load: () => Promise<T[]>, enabled: boolean): T[] {
-  return useQuery({ queryKey: key, queryFn: load, enabled }).data ?? [];
+/** A list and whether it is still on its way: until it has come, an empty list does not mean there is none. */
+export type LoadedList<T> = { items: T[]; loading: boolean };
+
+function useList<T>(key: readonly unknown[], load: () => Promise<T[]>, enabled: boolean): LoadedList<T> {
+  const query = useQuery({ queryKey: key, queryFn: load, enabled });
+  return { items: query.data ?? [], loading: query.isLoading };
 }
 
 export function useGitHubRepositories(workspaceId: string | null) {

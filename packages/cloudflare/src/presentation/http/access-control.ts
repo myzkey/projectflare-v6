@@ -200,6 +200,19 @@ const rules = {
   "GET /api/projects": anyone,
   "GET /api/projects/:projectId": project("viewer"),
   "PATCH /api/projects/:projectId": project("admin"),
+  // Everything of the project at once, members' addresses included: its admins only.
+  // Milestones are planned by those who edit the tasks (a task's form already makes them by name).
+  "GET /api/projects/:projectId/milestones": project("viewer"),
+  "POST /api/projects/:projectId/milestones": project("editor"),
+  "PATCH /api/projects/:projectId/milestones/:milestoneId": project("editor"),
+  "DELETE /api/projects/:projectId/milestones/:milestoneId": project("editor"),
+  // Categories too: a task's form picks one, or makes a new one.
+  "GET /api/projects/:projectId/categories": project("viewer"),
+  "POST /api/projects/:projectId/categories": project("editor"),
+  "PATCH /api/projects/:projectId/categories/:categoryId": project("editor"),
+  "DELETE /api/projects/:projectId/categories/:categoryId": project("editor"),
+  "GET /api/projects/:projectId/export": project("admin"),
+  "GET /api/projects/:projectId/export/rows": project("admin"),
   "GET /api/projects/:projectId/members": project("viewer"),
   "POST /api/projects/:projectId/members": project("admin"),
   "PATCH /api/projects/:projectId/members/:userId": project("admin"),
@@ -239,6 +252,7 @@ const rules = {
   "POST /api/tasks/:taskId/attachments": via("task", "editor"),
   "GET /api/wiki/:pageId": via("wiki_page", "viewer"),
   "PATCH /api/wiki/:pageId": via("wiki_page", "editor"),
+  "PATCH /api/wiki/:pageId/parent": via("wiki_page", "editor"),
   "GET /api/wiki/:pageId/revisions": via("wiki_page", "viewer"),
   "GET /api/wiki/:pageId/revisions/:revisionId": via("wiki_page", "viewer"),
   "POST /api/wiki/:pageId/revisions/:revisionId/restore": via("wiki_page", "editor"),

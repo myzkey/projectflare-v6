@@ -205,6 +205,8 @@ export type WikiPage = {
   updated_at: string;
   /** Sent back as expected_revision when saving, so a newer edit is never overwritten. */
   revision?: number;
+  /** Its place among the pages under the same parent (the list comes in this order). */
+  position?: number;
 };
 
 export type WikiRevision = {
@@ -342,6 +344,40 @@ export type ApiToken = {
 export type CreatedApiToken = { token: string; api_token: ApiToken };
 
 /** One recorded change of a task field ("created" for the creation). */
+/** A point the project works toward, with its due date (YYYY-MM-DD or null) and how far its tasks are. */
+export type Milestone = {
+  id: string;
+  project_id: string;
+  name: string;
+  due_on: string | null;
+  task_count?: number;
+  done_count?: number;
+};
+
+/** A kind of work in a project (design, build, docs), with its colour and how many tasks are in it. */
+export type TaskCategory = {
+  id: string;
+  project_id: string;
+  name: string;
+  color: string;
+  task_count?: number;
+};
+
+/** What a project export holds (`GET /api/projects/:projectId/export`). */
+export type ProjectExportManifest = {
+  format: string;
+  format_version: number;
+  app_version: string;
+  schema_migration: string | null;
+  exported_at: string;
+  project_id: string;
+  kinds: string[];
+  counts: Record<string, number>;
+};
+
+/** One page of an export's rows of a kind; `next` is where the following page starts (null at the end). */
+export type ProjectExportPage = { rows: Array<Record<string, unknown>>; next: string | null };
+
 /** One entry of a task's timeline: a comment, or one recorded change. `at` is an ISO time. */
 export type TaskTimelineItem =
   | { kind: "comment"; at: string; comment: TaskComment }

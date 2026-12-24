@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import { type DragEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn";
+import { fillHeight, useFillToBottom } from "../lib/use-fill-to-bottom";
 import { Avatar } from "../avatar/avatar";
 import { Pill } from "../pill-select/pill-select";
 
@@ -8,12 +9,14 @@ import { Pill } from "../pill-select/pill-select";
 const ITEM_TYPE = "application/x-board-item";
 
 /**
- * Columns side by side. They share the width (down to a minimum) and scroll sideways when they do not fit;
+ * Columns side by side, from tablets up as tall as the rest of the screen (each scrolls its own cards, and the
+ * sideways scrollbar stays at the bottom of the screen). They share the width (down to a minimum) and scroll sideways when they do not fit;
  * the edges fade where more columns are hidden, and the scrollbar stays visible. Tablets show 280px columns that
  * snap into place; phones show one column at a time (see <BoardColumn current>), chosen with tabs above.
  */
 export function Board({ children }: { children: ReactNode }) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const fill = useFillToBottom(scrollRef);
   const [hidden, setHidden] = useState({ start: false, end: false });
   const measure = useCallback(() => {
     const element = scrollRef.current;
@@ -41,7 +44,11 @@ export function Board({ children }: { children: ReactNode }) {
       <div
         ref={scrollRef}
         onScroll={measure}
-        className="-mx-1 flex snap-x scroll-px-1 gap-3 overflow-x-auto px-1 pb-3 max-md:overflow-x-visible md:max-lg:snap-mandatory [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-zinc-300 hover:[&::-webkit-scrollbar-thumb]:bg-zinc-400 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-zinc-100 supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-color:var(--color-zinc-300)_var(--color-zinc-100)] supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-width:thin]"
+        style={fill}
+        className={cn(
+          fillHeight,
+          "-mx-1 flex snap-x scroll-px-1 gap-3 overflow-x-auto px-1 pb-3 max-md:overflow-x-visible md:max-lg:snap-mandatory [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-zinc-300 hover:[&::-webkit-scrollbar-thumb]:bg-zinc-400 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-zinc-100 supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-color:var(--color-zinc-300)_var(--color-zinc-100)] supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-width:thin]",
+        )}
       >
         {children}
       </div>
@@ -100,7 +107,7 @@ export function BoardColumn({
     <section
       aria-label={title}
       className={cn(
-        "flex min-w-[248px] flex-1 basis-0 snap-start flex-col gap-2 rounded-[10px] bg-subtle p-2 ring-2 ring-transparent transition",
+        "flex min-w-[248px] flex-1 basis-0 snap-start flex-col gap-2 rounded-[10px] bg-subtle p-2 ring-2 ring-transparent transition md:min-h-0",
         "max-md:min-w-0 max-md:basis-full max-md:bg-transparent max-md:p-0 md:max-lg:w-[280px] md:max-lg:min-w-[280px] md:max-lg:flex-none",
         current === false && "max-md:hidden",
         over && "bg-muted ring-line-strong",
@@ -131,7 +138,12 @@ export function BoardColumn({
         </Pill>
         <small className="text-sm text-fg-subtle tabular-nums">{countText ?? count}</small>
       </header>
-      <div className="grid min-h-16 content-start gap-2">{children}</div>
+      {/* Its cards scroll within the column when they are more than it holds; the header and "add" stay. It is the
+          cards' positioning box too, so what a card stretches over itself (its whole-card link) stays in the column
+          rather than lengthening the page. */}
+      <div className="relative -mx-1 grid min-h-16 content-start gap-2 px-1 py-0.5 md:min-h-0 md:shrink md:overflow-y-auto md:overscroll-contain">
+        {children}
+      </div>
       {onAdd && (
         <button
           type="button"

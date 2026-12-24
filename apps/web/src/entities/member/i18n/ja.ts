@@ -16,7 +16,7 @@ export const memberJa = {
     viewer: "閲覧者",
   },
   projectRoleHelp: {
-    admin: "プロジェクトのメンバー、ステータス、連携を管理できます。",
+    admin: "プロジェクトの設定、メンバー、ステータス、連携を管理し、エクスポートできます。",
     editor: "タスク、コメント、Wiki を作成・編集できます。",
     viewer: "見ることだけできます。",
   },

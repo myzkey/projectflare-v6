@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
+import { fillHeight, useFillToBottom } from "../lib/use-fill-to-bottom";
 import { cn } from "../lib/cn";
 
 const shapes = {
@@ -154,37 +155,77 @@ export function ListSkeleton({
 
 /** The board while it loads: its columns (the statuses' titles once they are known) with cards still coming. */
 export function BoardSkeleton({ label, columns }: { label: string; columns: readonly (string | null)[] }) {
+  // As tall as the board it stands for (down to the bottom of the screen), so nothing moves when it comes.
+  const ref = useRef<HTMLDivElement>(null);
+  const fill = useFillToBottom(ref);
   return (
-    <Loading label={label} className="-mx-1 flex gap-3 overflow-hidden px-1 pb-3">
-      {columns.map((title, index) => (
-        <section
-          key={index}
-          className={cn(
-            "flex min-w-[248px] flex-1 basis-0 flex-col gap-2 rounded-[10px] bg-subtle p-2",
-            "max-md:min-w-0 max-md:basis-full max-md:bg-transparent max-md:p-0 md:max-lg:w-[280px] md:max-lg:min-w-[280px] md:max-lg:flex-none",
-            index > 0 && "max-md:hidden",
-          )}
-        >
-          <header className="flex h-6 min-w-0 items-center gap-1.5 ps-1.5 pe-1 pt-0.5 max-md:hidden">
-            {title ? (
-              <span className="truncate text-sm font-medium text-fg-subtle">{title}</span>
-            ) : (
-              <Skeleton width="sm" />
+    <div ref={ref} style={fill} className={fillHeight}>
+      <Loading label={label} className="-mx-1 flex gap-3 overflow-hidden px-1 pb-3 md:h-full">
+        {columns.map((title, index) => (
+          <section
+            key={index}
+            className={cn(
+              "flex min-w-[248px] flex-1 basis-0 flex-col gap-2 rounded-[10px] bg-subtle p-2",
+              "max-md:min-w-0 max-md:basis-full max-md:bg-transparent max-md:p-0 md:max-lg:w-[280px] md:max-lg:min-w-[280px] md:max-lg:flex-none",
+              index > 0 && "max-md:hidden",
             )}
-          </header>
-          <div className="grid content-start gap-2">
-            {Array.from({ length: [3, 2, 1, 2][index % 4] ?? 1 }, (_, card) => (
-              <div key={card} className="grid gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5">
-                <Skeleton shape="caption" width="xs" />
-                <Skeleton width={card % 2 ? "1/2" : "3/4"} />
-                <div className="flex items-center justify-between">
+          >
+            <header className="flex h-6 min-w-0 items-center gap-1.5 ps-1.5 pe-1 pt-0.5 max-md:hidden">
+              {title ? (
+                <span className="truncate text-sm font-medium text-fg-subtle">{title}</span>
+              ) : (
+                <Skeleton width="sm" />
+              )}
+            </header>
+            <div className="grid content-start gap-2">
+              {Array.from({ length: [3, 2, 1, 2][index % 4] ?? 1 }, (_, card) => (
+                <div key={card} className="grid gap-2.5 rounded-lg border border-line bg-surface px-3 py-2.5">
                   <Skeleton shape="caption" width="xs" />
-                  <span aria-hidden="true" className="size-5 rounded-full bg-muted" />
+                  <Skeleton width={card % 2 ? "1/2" : "3/4"} />
+                  <div className="flex items-center justify-between">
+                    <Skeleton shape="caption" width="xs" />
+                    <span aria-hidden="true" className="size-5 rounded-full bg-muted" />
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
+          </section>
+        ))}
+      </Loading>
+    </div>
+  );
+}
+
+/**
+ * Cards of a list while it loads (e.g. a plugin catalogue): each with a name and a line under it, a badge, a
+ * description, a row of tags, and figures with a button at the end.
+ */
+export function CardListSkeleton({ label, cards = 2 }: { label: string; cards?: number }) {
+  return (
+    <Loading label={label} className="grid gap-3">
+      {Array.from({ length: cards }, (_, index) => (
+        <div key={index} className="grid gap-3 rounded-[10px] border border-line bg-surface p-4">
+          <div className="flex items-start gap-3">
+            <div className="grid flex-1 gap-2">
+              <Skeleton width="lg" />
+              <Skeleton shape="caption" width="1/3" />
+            </div>
+            <Skeleton shape="pill" width="md" />
           </div>
-        </section>
+          <Skeleton width="2/3" />
+          <div className="flex gap-1.5">
+            <Skeleton shape="caption" width="md" />
+            <Skeleton shape="caption" width="md" />
+          </div>
+          <div className="flex items-center gap-4">
+            <Skeleton shape="caption" width="sm" />
+            <Skeleton shape="caption" width="sm" />
+            <span
+              aria-hidden="true"
+              className="ms-auto block h-8 w-24 rounded-md bg-muted animate-skeleton motion-reduce:animate-none"
+            />
+          </div>
+        </div>
       ))}
     </Loading>
   );

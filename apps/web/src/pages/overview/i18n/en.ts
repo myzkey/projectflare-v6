@@ -23,6 +23,8 @@ export const overviewEn = {
   emptyDueSoon: "Nothing overdue or due soon.",
   flowMetrics: "Flow metrics",
   noMilestones: "No milestones yet.",
+  noMilestonesHint: "Make releases and other points milestones to see how far they are here.",
+  setMilestones: "Set milestones",
   editLayout: "Edit layout",
   arrangeHelp:
     "Drag the cards or use the arrows to reorder them, and the eye to hide one. The layout is yours alone and applies to every project.",

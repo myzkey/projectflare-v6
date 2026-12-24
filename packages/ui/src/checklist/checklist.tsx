@@ -13,50 +13,77 @@ export function Checklist({ label, children }: { label?: string; children: React
 
 export type ChecklistItemProps = {
   title: string;
-  checked: boolean;
+  /** With `checkLabel` and `onCheckedChange`, the row starts with a checkbox; a done item is struck through. */
+  checked?: boolean;
   /** The checkbox's accessible name. */
-  checkLabel: string;
-  onCheckedChange(checked: boolean): void;
-  /** Opens the item; the title becomes a button. */
+  checkLabel?: string;
+  onCheckedChange?(checked: boolean): void;
+  /** Opens the item: the rest of the row becomes one button. */
   onOpen?(): void;
   disabled?: boolean;
-  /** At the end of the row, e.g. who and when. */
+  /** Before the title, e.g. the item's key. */
+  eyebrow?: ReactNode;
+  /** At the end of the row, e.g. its state, who and when. */
   trailing?: ReactNode;
 };
 
+/**
+ * One row of a checklist, also used for any short list of related items (dependencies): 36px, the title taking the
+ * room left; on phones two lines, the title above its key and details.
+ */
 export function ChecklistItem({
   title,
-  checked,
+  checked = false,
   checkLabel,
   onCheckedChange,
   onOpen,
   disabled,
+  eyebrow,
   trailing,
 }: ChecklistItemProps) {
-  const titleClass = cn("min-w-0 truncate text-start", checked ? "text-fg-subtle line-through" : "text-fg");
+  const content = (
+    <>
+      {eyebrow && <span className="flex min-w-11 shrink-0 items-center">{eyebrow}</span>}
+      <span
+        title={title}
+        className={cn(
+          "min-w-0 flex-1 truncate text-start max-md:order-first max-md:basis-full",
+          checked ? "text-fg-subtle line-through" : "text-fg",
+        )}
+      >
+        {title}
+      </span>
+      {trailing && (
+        <span className="flex shrink-0 items-center gap-2 text-sm text-fg-subtle max-md:ms-auto">{trailing}</span>
+      )}
+    </>
+  );
+  const row =
+    "flex min-w-0 flex-1 items-center gap-x-2 gap-y-1 rounded-md px-1.5 max-md:flex-wrap max-md:py-2 min-h-9 max-md:min-h-[60px]";
   return (
-    <li className="flex h-8 min-w-0 items-center gap-2.5 border-b border-line-soft max-md:h-auto max-md:min-h-12 max-md:text-md">
-      <RowCheckbox
-        aria-label={checkLabel}
-        checked={checked}
-        disabled={disabled}
-        onChange={(event) => onCheckedChange(event.currentTarget.checked)}
-      />
+    <li className="flex min-w-0 items-center gap-1">
+      {checkLabel && onCheckedChange && (
+        <RowCheckbox
+          aria-label={checkLabel}
+          checked={checked}
+          disabled={disabled}
+          onChange={(event) => onCheckedChange(event.currentTarget.checked)}
+        />
+      )}
       {onOpen ? (
         <button
           type="button"
-          title={title}
-          className={cn(titleClass, "flex-1 cursor-pointer hover:underline hover:underline-offset-2")}
+          className={cn(
+            row,
+            "-mx-1.5 cursor-pointer transition-colors hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus/40 focus-visible:outline-none",
+          )}
           onClick={onOpen}
         >
-          {title}
+          {content}
         </button>
       ) : (
-        <span title={title} className={cn(titleClass, "flex-1")}>
-          {title}
-        </span>
+        <span className={row}>{content}</span>
       )}
-      {trailing && <span className="flex shrink-0 items-center gap-2">{trailing}</span>}
     </li>
   );
 }

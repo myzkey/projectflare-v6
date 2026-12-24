@@ -5,8 +5,10 @@ const noCatalog: PluginDescriptor[] = [];
 const noInstalled: InstalledPlugin[] = [];
 const installedKey = (workspaceId: string | null) => ["workspaces", workspaceId, "plugins"] as const;
 
+/** The plugins there are, and whether they are still on their way. */
 export function usePluginCatalog() {
-  return useQuery({ queryKey: ["plugin-catalog"], queryFn: api.pluginCatalog }).data ?? noCatalog;
+  const query = useQuery({ queryKey: ["plugin-catalog"], queryFn: api.pluginCatalog });
+  return { items: query.data ?? noCatalog, loading: query.isLoading };
 }
 
 export function useInstalledPlugins(workspaceId: string | null) {
@@ -15,7 +17,7 @@ export function useInstalledPlugins(workspaceId: string | null) {
     queryFn: () => api.installedPlugins(workspaceId ?? ""),
     enabled: Boolean(workspaceId),
   });
-  return query.data ?? noInstalled;
+  return { items: query.data ?? noInstalled, loading: query.isLoading };
 }
 
 export function useInstallPlugin(workspaceId: string | null) {
